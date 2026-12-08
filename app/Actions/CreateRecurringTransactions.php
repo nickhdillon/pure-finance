@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Models\Account;
 use Carbon\CarbonInterval;
 use App\Models\Transaction;
 use App\Enums\RecurringFrequency;
@@ -11,6 +12,8 @@ use function Illuminate\Support\defer;
 
 class CreateRecurringTransactions
 {
+	public function __construct(private CreateTransfer $transfer) {}
+
 	public function handle(Transaction $transaction): void
 	{
 		if ($transaction->is_recurring) {
@@ -26,11 +29,15 @@ class CreateRecurringTransactions
 
 		$start_date->add($this->frequencyToInterval($transaction->frequency));
 
+		// Transfers and debt payments repeat into the same account, with a matching credit there each time.
+		$transfer_to = $transaction->transfer_to ? Account::find($transaction->transfer_to) : null;
+
 		while (
 			$start_date->lte($transaction->recurring_end ?? now()->timezone('America/Chicago')->addYear())
 		) {
-			Transaction::create([
+			$occurrence = Transaction::create([
 				'account_id' => $transaction->account->id,
+				'transfer_to' => $transfer_to?->id,
 				'payee' => $transaction->payee,
 				'type' => $transaction->type,
 				'amount' => $transaction->amount,
@@ -42,6 +49,10 @@ class CreateRecurringTransactions
 				'is_recurring' => false,
 				'parent_id' => $transaction->id,
 			]);
+
+			if ($transfer_to) {
+				$this->transfer->handle($transfer_to, $occurrence);
+			}
 
 			$start_date->add($this->frequencyToInterval($transaction->frequency));
 		}

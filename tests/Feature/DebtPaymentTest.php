@@ -215,3 +215,28 @@ it('labels the to-account field for the type', function () {
         ->assertSeeText('Pay To')
         ->assertDontSeeText('Transfer To');
 });
+
+it('moves the matching credit when the account being paid changes', function () {
+    $amex = Account::factory()->for($this->user)->create([
+        'type' => AccountType::CREDIT_CARD,
+        'name' => 'Amex',
+        'initial_balance' => 800,
+    ]);
+
+    debtPaymentForm($this->checking)
+        ->set('transfer_to', $this->card->id)
+        ->call('submit');
+
+    expect($this->card->fresh()->balance)->toEqual(300);
+
+    livewire(TransactionForm::class, ['transaction' => $this->checking->transactions()->sole()])
+        ->set('transfer_to', $amex->id)
+        ->call('submit')
+        ->assertHasNoErrors();
+
+    expect($this->card->transactions()->count())->toBe(0)
+        ->and($this->card->fresh()->balance)->toEqual(500)
+        ->and($amex->transactions()->sole()->type)->toBe(TransactionType::CREDIT)
+        ->and($amex->fresh()->balance)->toEqual(600)
+        ->and($this->checking->fresh()->balance)->toEqual(1800);
+});

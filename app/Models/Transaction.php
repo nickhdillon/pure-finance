@@ -92,6 +92,12 @@ class Transaction extends Model
 
         static::deleted(function (Transaction $transaction): void {
             Account::find($transaction->account_id)?->recalculateBalance();
+
+            // The database cascades the delete to the matching credit (and to recurring copies and
+            // their credits) without model events, so the receiving account is recalculated here.
+            if ($transaction->transfer_to && $transaction->transfer_to !== $transaction->account_id) {
+                Account::find($transaction->transfer_to)?->recalculateBalance();
+            }
         });
     }
 
