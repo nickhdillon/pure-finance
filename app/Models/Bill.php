@@ -8,6 +8,8 @@ use App\Enums\BillAlert;
 use App\Enums\TransactionType;
 use App\Enums\RecurringFrequency;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -90,12 +92,47 @@ class Bill extends Model
         return $this->hasMany(self::class, 'parent_id');
     }
 
+    public function seriesRootId(): int
+    {
+        return $this->parent_id ?? $this->id;
+    }
+
+    public function isInSeries(): bool
+    {
+        return $this->parent_id !== null
+            || $this->frequency !== RecurringFrequency::ONE_TIME
+            || $this->children()->exists();
+    }
+
+    /**
+     * Every bill in the same recurring series as this one, including itself.
+     */
+    public function series(): Builder
+    {
+        $root_id = $this->seriesRootId();
+
+        return self::query()->where(
+            fn (Builder $query) => $query->where('id', $root_id)->orWhere('parent_id', $root_id)
+        );
+    }
+
+    /**
+     * Bills that aren't paid and have no transaction. Only these are removed when a series
+     * changes, since deleting a bill also deletes its transaction.
+     */
+    #[Scope]
+    protected function unpaid(Builder $query): void
+    {
+        $query->where('paid', false)->whereDoesntHave('transaction');
+    }
+
     public function colorState(): Attribute
     {
         return Attribute::make(
+            // A linked transaction decides cleared vs pending; paid with no transaction counts as cleared.
             get: fn () => match (true) {
-                (bool) $this->transaction?->status => 'cleared',
-                $this->paid || $this->transaction => 'pending',
+                $this->transaction !== null => $this->transaction->status ? 'cleared' : 'pending',
+                $this->paid => 'cleared',
                 default => 'unpaid',
             }
         );

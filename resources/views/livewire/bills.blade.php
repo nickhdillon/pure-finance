@@ -17,9 +17,9 @@
         {{-- <flux:input icon="magnifying-glass" placeholder="Search bills..." class="max-w-[250px]" /> --}}
 
         <div class="flex items-center gap-1.5">
-            <flux:badge variant="pill" color="zinc" class="h-6!">Unpaid</flux:badge>
             <flux:badge variant="pill" color="emerald" class="h-6!">Cleared</flux:badge>
             <flux:badge variant="pill" color="amber" class="h-6!">Pending</flux:badge>
+            <flux:badge variant="pill" color="zinc" class="h-6!">Unpaid</flux:badge>
         </div>
 
         <flux:radio.group wire:model.live="view" variant="segmented" size="sm" aria-label="Bill calendar view">
@@ -317,7 +317,7 @@
         </x-card>
     @endif
 
-    <livewire:bill-form :$view />
+    <livewire:bill-form :$view :bill="$this->bill" />
 </div>
 
 @script

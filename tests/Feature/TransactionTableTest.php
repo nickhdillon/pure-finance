@@ -85,6 +85,18 @@ it('can toggle status', function () {
         ->assertHasNoErrors();
 });
 
+it('keeps a bill paid when its transaction is set back to pending', function () {
+    $transaction = Transaction::first();
+    $bill = App\Models\Bill::factory()->for(auth()->user())->create(['paid' => true]);
+    $transaction->forceFill(['bill_id' => $bill->id, 'status' => true])->save();
+
+    livewire(TransactionTable::class)->call('toggleStatus', $transaction->id);
+
+    expect($bill->fresh())
+        ->paid->toBeTrue()
+        ->color_state->toBe('pending');
+});
+
 it('can sort by account name', function () {
     livewire(TransactionTable::class)
         ->call('sortBy', 'account')

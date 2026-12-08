@@ -106,7 +106,21 @@
 
                                 @if (in_array('payee', $columns))
                                     <flux:table.cell variant="strong" class="whitespace-nowrap">
-                                        {{ $transaction->payee }}
+                                        <span class="inline-flex items-center gap-1.5">
+                                            {{ $transaction->payee }}
+
+                                            @if ($transaction->bill_id)
+                                                <a
+                                                    href="{{ route('bills', $transaction->bill_id) }}"
+                                                    wire:navigate
+                                                    title="View linked bill"
+                                                    aria-label="View linked bill"
+                                                    class="text-zinc-400 hover:text-zinc-700 dark:hover:text-white"
+                                                >
+                                                    <flux:icon.document-text variant="micro" />
+                                                </a>
+                                            @endif
+                                        </span>
                                     </flux:table.cell>
                                 @endif
 

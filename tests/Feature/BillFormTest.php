@@ -187,7 +187,8 @@ it('can create a bill and update all children', function () {
     livewire(BillForm::class)
         ->call('loadBill', $bill->id)
         ->set('name', 'New Test Bill Updated')
-        ->call('submit', all: true)
+        ->set('scope', 'all')
+        ->call('submit')
         ->assertHasNoErrors()
         ->assertRedirectToRoute('bills');
 });
@@ -212,6 +213,37 @@ it('can push to attachments', function () {
             'size' => $file->getSize(),
         ])
         ->assertHasNoErrors();
+});
+
+it('marks a bill paid as pending or cleared', function (bool $create_transaction, bool $cleared, string $state) {
+    $bill = Bill::factory()->for(auth()->user())->create(['paid' => false, 'frequency' => RecurringFrequency::ONE_TIME]);
+
+    livewire(BillForm::class)
+        ->call('loadBill', $bill->id)
+        ->call('changePaidStatus', create_related_transaction: $create_transaction, cleared: $cleared);
+
+    expect($bill->fresh())
+        ->paid->toBeTrue()
+        ->color_state->toBe($state);
+})->with([
+    'pending transaction' => [true, false, 'pending'],
+    'cleared transaction' => [true, true, 'cleared'],
+    'no transaction' => [false, false, 'cleared'],
+]);
+
+it('marks a pending bill and its transaction as cleared', function () {
+    $bill = Bill::factory()->for(auth()->user())->create(['paid' => false, 'frequency' => RecurringFrequency::ONE_TIME]);
+
+    livewire(BillForm::class)
+        ->call('loadBill', $bill->id)
+        ->call('changePaidStatus', create_related_transaction: true, cleared: false);
+
+    livewire(BillForm::class)
+        ->call('loadBill', $bill->id)
+        ->call('markCleared')
+        ->assertRedirectToRoute('bills');
+
+    expect($bill->fresh()->color_state)->toBe('cleared');
 });
 
 it('can delete an attachment', function () {
@@ -241,13 +273,22 @@ it('can mark a bill as paid', function () {
         ->assertRedirectToRoute('bills');
 });
 
-it('can mark a bill as unpaid', function () {
+it('can mark a bill as unpaid and deletes its transaction', function () {
+    $bill = auth()->user()->bills->first();
+
     livewire(BillForm::class)
-        ->call('loadBill', auth()->user()->bills->first()->id)
-        ->set('paid', true)
+        ->call('loadBill', $bill->id)
+        ->call('changePaidStatus', create_related_transaction: true);
+
+    livewire(BillForm::class)
+        ->call('loadBill', $bill->id)
         ->call('changePaidStatus')
         ->assertHasNoErrors()
         ->assertRedirectToRoute('bills');
+
+    expect($bill->fresh())
+        ->paid->toBeFalse()
+        ->transaction->toBeNull();
 });
 
 it('can delete a bill', function () {
@@ -258,15 +299,162 @@ it('can delete a bill', function () {
         ->assertRedirectToRoute('bills');
 });
 
-it('can delete a bill and its children', function () {
-    livewire(BillForm::class)
-        ->set('bill', auth()->user()->bills->first())
-        ->call('delete', all: true)
-        ->assertHasNoErrors()
-        ->assertRedirectToRoute('bills');
+describe('recurring series', function () {
+    beforeEach(function () {
+        Carbon::setTestNow(Carbon::parse('2026-01-01 12:00:00', 'America/Chicago'));
+
+        $user = User::first();
+
+        livewire(BillForm::class)
+            ->set('account_id', $user->accounts()->first()->id)
+            ->set('name', 'Rent')
+            ->set('type', TransactionType::DEBIT)
+            ->set('category_id', $user->categories()->first()->id)
+            ->set('amount', 1000)
+            ->set('date', '2026-01-15')
+            ->set('frequency', RecurringFrequency::MONTHLY)
+            ->call('submit');
+
+        $this->root = Bill::where('name', 'Rent')->whereNull('parent_id')->firstOrFail();
+        $this->june = $this->root->children()->whereDate('date', '2026-06-15')->firstOrFail();
+    });
+
+    afterEach(fn () => Carbon::setTestNow());
+
+    function seriesDates(Bill $bill): array
+    {
+        return $bill->fresh()->series()->orderBy('date')->pluck('date')->map->toDateString()->all();
+    }
+
+    it('edits only this bill', function () {
+        livewire(BillForm::class)
+            ->call('loadBill', $this->june->id)
+            ->set('amount', 1200)
+            ->set('scope', 'this')
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        expect($this->june->fresh()->amount)->toEqual(1200)
+            ->and($this->root->series()->where('amount', 1200)->count())->toBe(1);
+    });
+
+    it('edits this and future bills', function () {
+        livewire(BillForm::class)
+            ->call('loadBill', $this->june->id)
+            ->set('amount', 1200)
+            ->set('scope', 'future')
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        $series = $this->root->series();
+
+        expect((clone $series)->where('amount', 1200)->count())->toBe(7)
+            ->and((clone $series)->where('date', '<', '2026-06-15')->where('amount', 1000)->count())->toBe(5);
+    });
+
+    it('edits all bills in the series from any bill', function () {
+        livewire(BillForm::class)
+            ->call('loadBill', $this->june->id)
+            ->set('name', 'Mortgage')
+            ->set('scope', 'all')
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        expect($this->root->series()->where('name', 'Mortgage')->count())->toBe(12);
+    });
+
+    it('rebuilds the future bills when rescheduling', function () {
+        $this->root->children()->whereDate('date', '2026-09-15')->update(['paid' => true]);
+
+        livewire(BillForm::class)
+            ->call('loadBill', $this->june->id)
+            ->set('date', '2026-06-20')
+            ->set('scope', 'future')
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        // Earlier bills keep their dates, and the paid September bill is kept.
+        expect(seriesDates($this->root))->toBe([
+            '2026-01-15', '2026-02-15', '2026-03-15', '2026-04-15', '2026-05-15', '2026-06-20',
+            '2026-07-20', '2026-08-20', '2026-09-15', '2026-09-20', '2026-10-20', '2026-11-20', '2026-12-20',
+        ]);
+    });
+
+    it('deletes only this bill', function () {
+        livewire(BillForm::class)
+            ->call('loadBill', $this->june->id)
+            ->set('scope', 'this')
+            ->call('delete')
+            ->assertHasNoErrors();
+
+        expect($this->june->fresh())->toBeNull()
+            ->and($this->root->series()->count())->toBe(11);
+    });
+
+    it('keeps the rest of the series together when deleting only the first bill', function () {
+        livewire(BillForm::class)
+            ->call('loadBill', $this->root->id)
+            ->set('scope', 'this')
+            ->call('delete');
+
+        $new_root = Bill::where('name', 'Rent')->whereNull('parent_id')->sole();
+
+        expect($new_root->date->toDateString())->toBe('2026-02-15')
+            ->and($new_root->series()->count())->toBe(11);
+    });
+
+    it('deletes this and future bills', function () {
+        livewire(BillForm::class)
+            ->call('loadBill', $this->june->id)
+            ->set('scope', 'future')
+            ->call('delete')
+            ->assertHasNoErrors();
+
+        expect(seriesDates($this->root))->toBe([
+            '2026-01-15', '2026-02-15', '2026-03-15', '2026-04-15', '2026-05-15',
+        ]);
+    });
+
+    it('deletes all bills but keeps paid ones', function () {
+        $this->root->children()->whereDate('date', '2026-02-15')->update(['paid' => true]);
+
+        livewire(BillForm::class)
+            ->call('loadBill', $this->june->id)
+            ->set('scope', 'all')
+            ->call('delete')
+            ->assertHasNoErrors();
+
+        expect(Bill::where('name', 'Rent')->pluck('date')->map->toDateString()->all())
+            ->toBe(['2026-02-15']);
+    });
+
+    it('only asks which bills to change when something changed', function () {
+        livewire(BillForm::class)
+            ->call('loadBill', $this->june->id)
+            ->call('save')
+            ->assertNotDispatched('modal-show')
+            ->assertRedirectToRoute('bills');
+
+        livewire(BillForm::class)
+            ->call('loadBill', $this->june->id)
+            ->set('amount', 1200)
+            ->call('save')
+            ->assertDispatched('modal-show', name: 'save-bill')
+            ->assertNoRedirect();
+
+        expect($this->june->fresh()->amount)->toEqual(1000);
+    });
 });
 
 test('component can render', function () {
     livewire(BillForm::class)
         ->assertHasNoErrors();
+});
+
+it('cannot load another user\'s bill', function () {
+    $other_bill = Bill::factory()->for(User::factory())->create();
+
+    livewire(BillForm::class)
+        ->call('loadBill', $other_bill->id)
+        ->assertForbidden();
 });

@@ -15,6 +15,15 @@ class Bills extends Component
     #[Url(except: 'list')]
     public string $view = 'list';
 
+    public ?Bill $bill = null;
+
+    public function mount(): void
+    {
+        if ($this->bill) {
+            $this->authorize('update', $this->bill);
+        }
+    }
+
     public function render(): View
     {
         if (! in_array($this->view, ['list', 'calendar'], true)) {

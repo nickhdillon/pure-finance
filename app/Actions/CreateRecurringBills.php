@@ -13,8 +13,15 @@ use function Illuminate\Support\defer;
 
 class CreateRecurringBills
 {
+    /**
+     * Generate the rest of the year's bills after $bill, in the same series as $bill.
+     */
     public function handle(Bill $bill): void
     {
+        if ($bill->frequency === null || $bill->frequency === RecurringFrequency::ONE_TIME) {
+            return;
+        }
+
         defer(function () use ($bill): void {
             $this->createRecurringBills($bill);
         });
@@ -42,8 +49,9 @@ class CreateRecurringBills
             Bill::create([
                 'account_id' => $bill->account_id,
                 'user_id' => $bill->user_id,
-                'parent_id' => $bill->id,
+                'parent_id' => $bill->seriesRootId(),
                 'name' => $bill->name,
+                'type' => $bill->type,
                 'category_id' => $bill->category_id,
                 'amount' => $bill->amount,
                 'date' => $date,

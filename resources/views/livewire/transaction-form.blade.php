@@ -6,6 +6,28 @@
         {{ $transaction ? 'Edit' : 'New' }} Transaction
     </flux:heading>
 
+    @if ($transaction?->bill)
+        <a
+            href="{{ route('bills', $transaction->bill) }}"
+            wire:navigate
+            class="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 px-3 py-2 text-sm hover:bg-zinc-50 dark:border-white/10 dark:hover:bg-white/5"
+        >
+            <span class="flex items-center gap-2 min-w-0">
+                <flux:icon.document-text variant="mini" class="shrink-0 text-zinc-400" />
+
+                <span class="truncate text-zinc-700 dark:text-zinc-200">
+                    Linked bill · {{ $transaction->bill->name }} · {{ $transaction->bill->date->format('M j') }}
+                </span>
+            </span>
+
+            <span class="flex items-center gap-1 shrink-0 font-medium text-zinc-800 dark:text-white">
+                View
+                
+                <flux:icon.arrow-up-right variant="micro" />
+            </span>
+        </a>
+    @endif
+
     <fieldset @disabled($type === TransactionType::CREDIT && $transfer_to)>
         <form wire:submit='submit' class="space-y-5">
             <x-card>

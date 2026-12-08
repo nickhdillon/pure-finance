@@ -90,3 +90,21 @@ test('list view groups bills by date and shows their total', function () {
         ->assertSeeHtml('bg-amber-400/25')
         ->assertHasNoErrors();
 });
+
+test('a bill in the url opens in the form', function () {
+    $bill = auth()->user()->bills()->orderBy('date')->orderBy('name')->first();
+
+    $last_bill = auth()->user()->bills()->orderByDesc('date')->orderByDesc('name')->first();
+
+    // The page loops over bills with a $bill variable, so make sure the form gets the one from the URL.
+    $this->get(route('bills', $bill))
+        ->assertOk()
+        ->assertSee('bill-actions-' . $bill->id)
+        ->assertDontSee('bill-actions-' . $last_bill->id);
+});
+
+test('another user\'s bill in the url is forbidden', function () {
+    $other_bill = Bill::factory()->for(User::factory())->create();
+
+    $this->get(route('bills', $other_bill))->assertForbidden();
+});

@@ -1,293 +1,467 @@
 @use('App\Enums\BillAlert', 'BillAlert')
 @use('App\Enums\RecurringFrequency', 'RecurringFrequency')
 
-<div x-data="{ bill_id: null }" x-init="
-    const segments = window.location.pathname.split('/');
-    const bill_id = segments.pop() || segments.pop();
-    if (!isNaN(bill_id) && Number.isInteger(Number(bill_id))) {
-        $wire.loadBill(Number(bill_id));
-    }
-" x-on:set-default-date.window="$wire.date = $event.detail.date">
-    <flux:modal wire:model.self="show_bill_form" name="bill-form" flyout variant="floating" class="w-[325px]!" x-on:close="$wire.resetForm()">
-        <div class="space-y-6 relative">
-            <flux:heading size="lg">
-                {{ ($bill ? 'Edit' : 'Create') . ' Bill' }}
-            </flux:heading>
+@php
+    $summary = $this->seriesSummary;
 
-            <form class="space-y-6">
-                <flux:field>
-                    <flux:label>Account</flux:label>
+    $extras = collect([
+        $notes ? '1 note' : null,
+        count($attachments ?? []) ? count($attachments) . ' ' . str('file')->plural(count($attachments)) : null,
+        ($alert_count = collect([$first_alert, $second_alert])->filter()->count())
+            ? $alert_count . ' ' . str('alert')->plural($alert_count)
+            : null,
+    ])
+    ->filter()
+    ->join(' · ') ?: 'None added';
 
-                    <flux:select variant="listbox" placeholder="Select an account" wire:model='account_id' clearable>
-                        @foreach ($accounts as $account)
-                            <flux:select.option value="{{ $account->id }}">
-                                {{ $account->name }}
-                            </flux:select.option>
-                        @endforeach
-                    </flux:select>
+    $extras_have_errors = $errors->hasAny(['notes', 'first_alert', 'first_alert_time', 'second_alert', 'second_alert_time']);
+@endphp
 
-                    <flux:error name="account_id" />
-                </flux:field>
+<div x-on:set-default-date.window="$wire.date = $event.detail.date">
+    <flux:modal
+        wire:model.self="show_bill_form"
+        name="bill-form"
+        flyout
+        variant="floating"
+        class="p-0! w-[400px]! max-w-[calc(100vw-1rem)]!"
+        x-on:close="if (! $el.open) $wire.resetForm()"
+    >
+        <div class="flex flex-col min-h-[calc(100dvh-1rem)]">
+            {{-- Status and actions --}}
+            <header class="px-6 pt-6 pb-4 space-y-3 border-b border-zinc-100 dark:border-white/10">
+                <flux:text class="text-sm">{{ $bill ? 'Edit bill' : 'New bill' }}</flux:text>
 
-                <flux:field>
-                    <flux:label>Name</flux:label>
+                @if ($bill)
+                    <div class="flex items-baseline justify-between gap-3">
+                        <flux:heading size="lg" class="truncate">{{ $bill->name }}</flux:heading>
 
-                    <flux:input type="text" wire:model='name' />
+                        <flux:heading size="lg" class="tabular-nums shrink-0">
+                            {{ Number::currency($bill->amount) }}
+                        </flux:heading>
+                    </div>
 
-                    <flux:error name="name" />
-                </flux:field>
+                    <div class="flex flex-wrap gap-1.5">
+                        <flux:badge
+                            size="sm"
+                            :color="match ($bill->color_state) { 'cleared' => 'emerald', 'pending' => 'amber', default => 'zinc' }"
+                        >
+                            {{ Str::title($bill->color_state) }}
+                        </flux:badge>
 
-                <flux:field>
-                    <flux:label>Type</flux:label>
+                        @if ($summary)
+                            <flux:badge size="sm" icon="arrow-path">
+                                Every {{ Str::lower($bill->frequency->label()) }}
+                            </flux:badge>
 
-                    <flux:select variant="listbox" placeholder="Select a type" wire:model='type' clearable>
-                        @foreach ($transaction_types as $transaction_type)
-                            <flux:select.option value="{{ $transaction_type->value }}">
-                                {{ $transaction_type->label() }}
-                            </flux:select.option>
-                        @endforeach
-                    </flux:select>
+                            <flux:badge size="sm">
+                                {{ $bill->date->format('M j') }} · {{ $summary['position'] }} of {{ $summary['total'] }}
+                            </flux:badge>
+                        @else
+                            <flux:badge size="sm">One time · {{ $bill->date->format('M j') }}</flux:badge>
+                        @endif
+                    </div>
 
-                    <flux:error name="type" />
-                </flux:field>
+                    @if ($bill->transaction)
+                        <a
+                            href="{{ route('edit-transaction', $bill->transaction) }}"
+                            wire:navigate
+                            class="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 px-3 py-2 text-sm hover:bg-zinc-50 dark:border-white/10 dark:hover:bg-white/5"
+                        >
+                            <span class="flex items-center gap-2 min-w-0">
+                                <flux:icon.banknotes variant="mini" class="shrink-0 text-zinc-400" />
 
-                <x-categories :$categories />
+                                <span class="truncate text-zinc-700 dark:text-zinc-200">
+                                    Linked transaction · {{ $bill->transaction->date->format('M j') }}
+                                    · {{ $bill->transaction->status ? 'Cleared' : 'Pending' }}
+                                </span>
+                            </span>
 
-                <flux:field class="w-full">
-                    <flux:label>Amount</flux:label>
+                            <span class="flex items-center gap-1 shrink-0 font-medium text-zinc-800 dark:text-white">
+                                View
 
-                    <flux:input icon="currency-dollar" icon-variant="outline" type="number" inputmode="decimal" placeholder="100.00" step="0.01" wire:model='amount' required />
-
-                    <flux:error name="amount" />
-                </flux:field>
-
-                <flux:field>
-                    <flux:label>Date</flux:label>
-
-                    <flux:date-picker wire:model='date' clearable with-today />
-
-                    <flux:error name="date" />
-                </flux:field>
-
-                <flux:field>
-                    <flux:label>Frequency</flux:label>
-
-                    <flux:select variant="listbox" placeholder="Select a frequency..." clearable wire:model='frequency'>
-                        @foreach (RecurringFrequency::cases() as $frequency)
-                            <flux:select.option value="{{ $frequency->value }}">
-                                {{ $frequency->value !== 'one_time' ? 'Every' : '' }} 
-                                {{ $frequency->label() }}
-                            </flux:select.option>
-                        @endforeach
-                    </flux:select>
-
-                    <flux:error name="frequency" />
-                </flux:field>
-
-                <flux:field>
-                    <flux:label>Notes</flux:label>
-
-                    <flux:textarea wire:model='notes' rows="5" resize="none" />
-
-                    <flux:error name="notes" />
-                </flux:field>
-
-                <flux:field>
-                    <flux:label>Attachments</flux:label>
-
-                    <livewire:file-uploader :files="$bill?->attachments" 
-                        :wire:key="'file-uploader-' . ($bill?->id ?? 'new')" flyout="true" />
-                </flux:field>
-
-                <flux:field>
-                    <flux:label>Alerts</flux:label>
-
-                    @if (is_null(auth()->user()->phone_numbers)) 
-                        <flux:text class="-mt-1.5 text-red-500">
-                            You must add at least one phone number to your profile to receive alerts
-                        </flux:text>
+                                <flux:icon.arrow-up-right variant="micro" />
+                            </span>
+                        </a>
                     @endif
 
-                    <div class="flex flex-col gap-1.5 w-full min-w-0">
-                        <div class="rounded-[8px] shadow-xs border border-zinc-200 bg-white dark:bg-white/10 md:flex min-w-0 w-full divide-y md:divide-x md:divide-y-0 dark:border-white/10 divide-zinc-200 dark:divide-white/10">
-                            <div class="md:!w-[60%] w-full min-w-0">
-                                <flux:select variant="listbox" placeholder="First alert..." clearable class="borderless-select"
-                                    wire:model='first_alert'
+                    <div x-data="{ confirming: null, cleared: false }" wire:key="bill-actions-{{ $bill->id }}">
+                        <div x-show="confirming === null" class="flex gap-2">
+                            @if ($bill->color_state === 'pending')
+                                <flux:button
+                                    size="sm"
+                                    icon="check"
+                                    class="flex-1 text-emerald-700! dark:text-emerald-400! border-emerald-600!"
+                                    wire:click="markCleared"
                                 >
-                                    @foreach (BillAlert::cases() as $alert)
-                                        <flux:select.option value="{{ $alert->value }}">
-                                            {{ $alert->label() }}
-                                        </flux:select.option>
-                                    @endforeach
-                                </flux:select>
-                            </div>
+                                    Mark as cleared
+                                </flux:button>
+                            @endif
 
-                            <div class="md:!w-[40%] w-full min-w-0">
-                                <flux:select variant="listbox" placeholder="At" clearable class="borderless-select"
-                                    wire:model='first_alert_time'
+                            @if ($bill->color_state !== 'unpaid')
+                                <flux:button size="sm" class="flex-1" x-on:click="confirming = 'unpaid'">
+                                    Mark as unpaid
+                                </flux:button>
+                            @else
+                                <flux:button
+                                    size="sm"
+                                    icon="check"
+                                    class="flex-1 text-emerald-700! dark:text-emerald-400! border-emerald-600!"
+                                    x-on:click="confirming = 'paid'"
                                 >
-                                    @foreach ($times as $time)
-                                        <flux:select.option value="{{ $time }}">
-                                            {{ $time }}
-                                        </flux:select.option>
-                                    @endforeach
-                                </flux:select>
-                            </div>
-                        </div>
+                                    Mark as paid
+                                </flux:button>
+                            @endif
 
-                        <div class="rounded-[8px] shadow-xs border dark:border-white/10 border-zinc-200 bg-white dark:bg-white/10 md:flex min-w-0 w-full divide-y md:divide-x md:divide-y-0 divide-zinc-200 dark:divide-white/10">
-                            <div class="md:w-[60%] w-full">
-                                <flux:select variant="listbox" placeholder="Second alert..." clearable class="borderless-select"
-                                    wire:model='second_alert'
-                                >
-                                    @foreach (BillAlert::cases() as $alert)
-                                        <flux:select.option value="{{ $alert->value }}">
-                                            {{ $alert->label() }}
-                                        </flux:select.option>
-                                    @endforeach
-                                </flux:select>
-                            </div>
-
-                            <div class="md:w-[40%] w-full">
-                                <flux:select variant="listbox" placeholder="At" clearable class="borderless-select"
-                                    wire:model='second_alert_time'
-                                >
-                                    @foreach ($times as $time)
-                                        <flux:select.option value="{{ $time }}">
-                                            {{ $time }}
-                                        </flux:select.option>
-                                    @endforeach
-                                </flux:select>
-                            </div>
-                        </div>
-                    </div>
-
-                    <flux:error name="first_alert" />
-                    <flux:error name="first_alert_time" />
-                    <flux:error name="second_alert" />
-                    <flux:error name="second_alert_time" />
-                </flux:field>
-
-                <div class="flex">
-                    <flux:spacer />
-
-                    <div class="flex flex-col space-y-2.5 w-full">
-                        @if ($bill && $bill->children()->count()) 
-                            <flux:modal.trigger name="save-bill" class="w-full">
-                                <flux:button variant="primary">Save</flux:button>
+                            <flux:modal.trigger name="delete-bill">
+                                <flux:button size="sm" square icon="trash" aria-label="Delete bill" class="text-red-600! dark:text-red-400!" />
                             </flux:modal.trigger>
+                        </div>
 
-                            <flux:modal name="save-bill">
-                                <flux:heading size="lg">Save Bill</flux:heading>
-
-                                <flux:text class="mt-2">
-                                    Would you like to save these changes for just this bill, or all instances of this bill?
+                        <div x-show="confirming === 'paid'" x-cloak role="group" aria-label="Mark as paid"
+                            class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 space-y-2.5 dark:border-emerald-800 dark:bg-emerald-950/40">
+                            <div class="flex items-center justify-between gap-2">
+                                <flux:text class="text-emerald-800! dark:text-emerald-200!">
+                                    Also create a matching transaction?
                                 </flux:text>
 
-                                <div class="flex mt-4">
-                                    <flux:spacer />
+                                <flux:button variant="subtle" size="sm" x-on:click="confirming = null">Cancel</flux:button>
+                            </div>
 
-                                    <div class="flex items-center gap-1.5">
-                                        <flux:button wire:click='submit' x-on:click="$dispatch('bill-submitted')" variant="primary" size="sm">
-                                            This bill only
-                                        </flux:button>
+                            <flux:checkbox
+                                x-model="cleared"
+                                label="Transaction has already cleared"
+                                description="Leave unchecked to mark it pending until it clears with your bank."
+                            />
 
-                                        <flux:button wire:click='submit(true)' x-on:click="$dispatch('bill-submitted')" variant="outline" size="sm" class="text-emerald-500!">
-                                            All instances
-                                        </flux:button>
-                                    </div>
-                                </div>
-                            </flux:modal>
-                        @else
-                            <flux:button wire:click='submit' variant="primary" class="w-full">
-                                Save
-                            </flux:button>
-                        @endif
+                            <div class="flex gap-2">
+                                <flux:button
+                                    size="sm"
+                                    variant="primary"
+                                    color="emerald" class="flex-1"
+                                    x-on:click="$wire.changePaidStatus(true, cleared)"
+                                >
+                                    Yes, create it
+                                </flux:button>
 
-                        @if ($bill)
-                            <div class="flex items-center space-x-2 w-full">
-                                @if (!$bill->paid) 
-                                    <flux:modal.trigger name="mark-as-paid">
-                                        <flux:button variant="outline" class="w-full">
-                                            Mark as paid
-                                        </flux:button>
-                                    </flux:modal.trigger>
-    
-                                    <flux:modal name="mark-as-paid">
-                                        <flux:heading size="lg">Mark As Paid</flux:heading>
-    
-                                        <flux:text class="mt-2">
-                                            Would you like to create a corresponding transaction for this bill?
-                                        </flux:text>
-    
-                                        <div class="flex mt-4">
-                                            <flux:spacer />
-    
-                                            <div class="flex items-center gap-1.5">
-                                                <flux:button wire:click='changePaidStatus' variant="primary" size="sm" class="w-12!">
-                                                    No
-                                                </flux:button>
-    
-                                                <flux:button wire:click='changePaidStatus(true)' variant="outline" size="sm" class="text-emerald-500! w-12!">
-                                                    Yes
-                                                </flux:button>
-                                            </div>
-                                        </div>
-                                    </flux:modal>
+                                <flux:button size="sm" class="flex-1" wire:click="changePaidStatus">
+                                    No, just mark paid
+                                </flux:button>
+                            </div>
+                        </div>
+
+                        <div x-show="confirming === 'unpaid'" x-cloak role="group" aria-label="Mark as unpaid"
+                            @class([
+                                'rounded-lg border p-3 space-y-2.5',
+                                'border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/40' => $bill->transaction,
+                                'border-zinc-200 bg-zinc-50 dark:border-white/10 dark:bg-white/5' => ! $bill->transaction,
+                            ])>
+                            <div class="space-y-1">
+                                <flux:heading>Mark as unpaid?</flux:heading>
+
+                                @if ($bill->transaction)
+                                    <flux:text class="text-red-800! dark:text-red-200!">
+                                        The {{ Number::currency($bill->transaction->amount) }} transaction linked to this bill will also be deleted.
+                                    </flux:text>
                                 @else
-                                    <flux:button wire:click='changePaidStatus' variant="outline" class="w-full">
-                                        Mark as unpaid
-                                    </flux:button>
+                                    <flux:text>This bill will show as unpaid again. No transaction is linked to it.</flux:text>
                                 @endif
+                            </div>
 
-                                <div class="w-full">
-                                    <flux:modal.trigger name="delete-bill">
-                                        <flux:button variant="outline" class="w-full text-red-500! font-medium!">
-                                            Delete
-                                        </flux:button>
-                                    </flux:modal.trigger>
+                            <div class="flex gap-2">
+                                <flux:button size="sm" class="flex-1" x-on:click="confirming = null">Cancel</flux:button>
 
-                                    <flux:modal name="delete-bill">
-                                        <flux:heading size="lg">Delete Bill</flux:heading>
-                                        
-                                        @if ($bill->children()->count())
-                                            <flux:text class="mt-2">
-                                                Would you like to delete just this bill, or all instances of this bill?
+                                <flux:button
+                                    size="sm"
+                                    :variant="$bill->transaction ? 'danger' : 'primary'"
+                                    class="flex-1" wire:click="changePaidStatus"
+                                >
+                                    {{ $bill->transaction ? 'Unpay & delete' : 'Mark unpaid' }}
+                                </flux:button>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+            </header>
+
+            <form wire:submit="save" class="flex-1 flex flex-col">
+                <div class="flex-1 px-6 py-5 space-y-6">
+                    {{-- Details --}}
+                    <section class="space-y-4">
+                        <flux:heading level="2" class="text-xs! uppercase tracking-wide text-zinc-500! dark:text-zinc-400!">
+                            Details
+                        </flux:heading>
+
+                        <flux:field>
+                            <flux:label>Name</flux:label>
+
+                            <flux:input type="text" wire:model='name' />
+
+                            <flux:error name="name" />
+                        </flux:field>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <flux:field>
+                                <flux:label>Amount</flux:label>
+
+                                <flux:input
+                                    icon="currency-dollar"
+                                    icon-variant="outline"
+                                    type="number"
+                                    inputmode="decimal"
+                                    placeholder="100.00"
+                                    step="0.01"
+                                    wire:model='amount'
+                                    required
+                                />
+
+                                <flux:error name="amount" />
+                            </flux:field>
+
+                            <flux:field>
+                                <flux:label>Type</flux:label>
+
+                                <flux:select variant="listbox" placeholder="Select a type" wire:model='type'>
+                                    @foreach ($transaction_types as $transaction_type)
+                                        <flux:select.option value="{{ $transaction_type->value }}">
+                                            {{ $transaction_type->label() }}
+                                        </flux:select.option>
+                                    @endforeach
+                                </flux:select>
+
+                                <flux:error name="type" />
+                            </flux:field>
+                        </div>
+
+                        <flux:field>
+                            <flux:label>Account</flux:label>
+
+                            <flux:select variant="listbox" placeholder="Select an account" wire:model='account_id' clearable>
+                                @foreach ($accounts as $account)
+                                    <flux:select.option value="{{ $account->id }}">
+                                        {{ $account->name }}
+                                    </flux:select.option>
+                                @endforeach
+                            </flux:select>
+
+                            <flux:error name="account_id" />
+                        </flux:field>
+
+                        <x-categories :$categories />
+                    </section>
+
+                    {{-- Schedule --}}
+                    <section class="space-y-4">
+                        <flux:heading level="2" class="text-xs! uppercase tracking-wide text-zinc-500! dark:text-zinc-400!">
+                            Schedule
+                        </flux:heading>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <flux:field>
+                                <flux:label>Date</flux:label>
+
+                                <flux:date-picker wire:model='date' with-today />
+
+                                <flux:error name="date" />
+                            </flux:field>
+
+                            <flux:field>
+                                <flux:label>Repeats</flux:label>
+
+                                <flux:select variant="listbox" placeholder="Select..." wire:model='frequency'>
+                                    @foreach (RecurringFrequency::cases() as $frequency_option)
+                                        <flux:select.option value="{{ $frequency_option->value }}">
+                                            {{ $frequency_option === RecurringFrequency::ONE_TIME ? 'Never' : 'Every ' . $frequency_option->label() }}
+                                        </flux:select.option>
+                                    @endforeach
+                                </flux:select>
+
+                                <flux:error name="frequency" />
+                            </flux:field>
+                        </div>
+
+                        @if ($summary)
+                            <flux:text class="text-xs">
+                                Changing the date or how often it repeats rebuilds the unpaid bills after this one.
+                            </flux:text>
+                        @endif
+                    </section>
+
+                    {{-- Notes, files and alerts --}}
+                    <flux:accordion>
+                        <flux:accordion.item :expanded="$extras_have_errors">
+                            <flux:accordion.heading>
+                                <span class="flex flex-col items-start gap-1 text-left">
+                                    <span class="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+                                        Notes, files &amp; alerts
+                                    </span>
+
+                                    <span class="text-sm font-normal text-zinc-600 dark:text-zinc-300">{{ $extras }}</span>
+                                </span>
+                            </flux:accordion.heading>
+
+                            <flux:accordion.content>
+                                <div class="space-y-4 pt-2">
+                                    <flux:field>
+                                        <flux:label>Notes</flux:label>
+
+                                        <flux:textarea wire:model='notes' rows="4" resize="none" />
+
+                                        <flux:error name="notes" />
+                                    </flux:field>
+
+                                    <flux:field>
+                                        <flux:label>Attachments</flux:label>
+
+                                        <livewire:file-uploader
+                                            :files="$bill?->attachments"
+                                            :wire:key="'file-uploader-' . ($bill?->id ?? 'new')"
+                                            flyout="true"
+                                        />
+                                    </flux:field>
+
+                                    <flux:field>
+                                        <flux:label>Alerts</flux:label>
+
+                                        @if (is_null(auth()->user()->phone_numbers))
+                                            <flux:text class="-mt-1.5 text-red-500">
+                                                You must add at least one phone number to your profile to receive alerts
                                             </flux:text>
+                                        @endif
 
-                                            <div class="flex mt-4">
-                                                <flux:spacer />
+                                        <div class="flex flex-col gap-1.5 w-full min-w-0">
+                                            <div class="rounded-[8px] shadow-xs border border-zinc-200 bg-white dark:bg-white/10 flex min-w-0 w-full divide-x dark:border-white/10 divide-zinc-200 dark:divide-white/10">
+                                                <div class="w-[60%] min-w-0">
+                                                    <flux:select
+                                                        variant="listbox"
+                                                        placeholder="First alert..."
+                                                        clearable class="borderless-select"
+                                                        wire:model='first_alert'
+                                                    >
+                                                        @foreach (BillAlert::cases() as $alert)
+                                                            <flux:select.option value="{{ $alert->value }}">
+                                                                {{ $alert->label() }}
+                                                            </flux:select.option>
+                                                        @endforeach
+                                                    </flux:select>
+                                                </div>
 
-                                                <div class="flex items-center gap-1.5">
-                                                    <flux:button wire:click='delete' x-on:click="$dispatch('bill-submitted')" variant="danger" size="sm">
-                                                        This bill only
-                                                    </flux:button>
-
-                                                    <flux:button wire:click="delete(true)" x-on:click="$dispatch('bill-submitted')" variant="outline" size="sm" class="text-red-500!">
-                                                        All instances
-                                                    </flux:button>
+                                                <div class="w-[40%] min-w-0">
+                                                    <flux:select
+                                                        variant="listbox"
+                                                        placeholder="At"
+                                                        clearable class="borderless-select"
+                                                        wire:model='first_alert_time'
+                                                    >
+                                                        @foreach ($times as $time)
+                                                            <flux:select.option value="{{ $time }}">
+                                                                {{ $time }}
+                                                            </flux:select.option>
+                                                        @endforeach
+                                                    </flux:select>
                                                 </div>
                                             </div>
-                                        @else
-                                            <flux:text class="mt-2">
-                                                Are you sure you want to delete this bill?
-                                            </flux:text>
 
-                                            <div class="flex mt-4">
-                                                <flux:spacer />
+                                            <div class="rounded-[8px] shadow-xs border border-zinc-200 bg-white dark:bg-white/10 flex min-w-0 w-full divide-x dark:border-white/10 divide-zinc-200 dark:divide-white/10">
+                                                <div class="w-[60%] min-w-0">
+                                                    <flux:select
+                                                        variant="listbox"
+                                                        placeholder="Second alert..."
+                                                        clearable
+                                                        class="borderless-select"
+                                                        wire:model='second_alert'
+                                                    >
+                                                        @foreach (BillAlert::cases() as $alert)
+                                                            <flux:select.option value="{{ $alert->value }}">
+                                                                {{ $alert->label() }}
+                                                            </flux:select.option>
+                                                        @endforeach
+                                                    </flux:select>
+                                                </div>
 
-                                                <flux:button wire:click="delete" variant="danger" size="sm">
-                                                    Yes, delete
-                                                </flux:button>
+                                                <div class="w-[40%] min-w-0">
+                                                    <flux:select
+                                                        variant="listbox"
+                                                        placeholder="At"
+                                                        clearable
+                                                        class="borderless-select"
+                                                        wire:model='second_alert_time'
+                                                    >
+                                                        @foreach ($times as $time)
+                                                            <flux:select.option value="{{ $time }}">
+                                                                {{ $time }}
+                                                            </flux:select.option>
+                                                        @endforeach
+                                                    </flux:select>
+                                                </div>
                                             </div>
-                                        @endif
-                                    </flux:modal>
+                                        </div>
+
+                                        <flux:error name="first_alert" />
+                                        <flux:error name="first_alert_time" />
+                                        <flux:error name="second_alert" />
+                                        <flux:error name="second_alert_time" />
+                                    </flux:field>
                                 </div>
-                            </div>
-                        @endif
-                    </div>
+                            </flux:accordion.content>
+                        </flux:accordion.item>
+                    </flux:accordion>
                 </div>
+
+                {{-- Always-visible save bar --}}
+                <footer class="sticky bottom-0 flex justify-end gap-2 px-6 py-4 border-t border-zinc-200 bg-white dark:border-white/10 dark:bg-zinc-800 rounded-b-xl">
+                    <flux:modal.close>
+                        <flux:button size="sm" variant="ghost">Cancel</flux:button>
+                    </flux:modal.close>
+
+                    <flux:button size="sm" type="submit" variant="primary" x-on:click="$dispatch('bill-submitted')">
+                        Save
+                    </flux:button>
+                </footer>
             </form>
         </div>
+
+        @if ($summary)
+            <x-bill-scope-modal
+                name="save-bill"
+                heading="Save changes to {{ $bill->name }}"
+                description="This bill repeats. Which bills should get these changes?"
+                action="submit"
+                confirm="Save"
+                :$summary
+            />
+
+            <x-bill-scope-modal
+                name="delete-bill"
+                heading="Delete {{ $bill->name }}?"
+                description="This bill repeats. Which bills should be deleted?"
+                action="delete"
+                confirm="Delete"
+                :$summary
+                danger
+                :warning="$bill->transaction ? 'The ' . Number::currency($bill->transaction->amount) . ' transaction linked to this bill will be deleted too.' : null"
+            />
+        @elseif ($bill)
+            <flux:modal name="delete-bill" class="w-full max-w-sm">
+                <div class="space-y-4">
+                    <div>
+                        <flux:heading size="lg">Delete {{ $bill->name }}?</flux:heading>
+
+                        <flux:text class="mt-2">
+                            This can't be undone.{{ $bill->transaction ? ' Its linked transaction will be deleted too.' : '' }}
+                        </flux:text>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <flux:spacer />
+
+                        <flux:modal.close>
+                            <flux:button size="sm" variant="ghost">Cancel</flux:button>
+                        </flux:modal.close>
+
+                        <flux:button size="sm" wire:click="delete" variant="danger">Delete</flux:button>
+                    </div>
+                </div>
+            </flux:modal>
+        @endif
     </flux:modal>
 </div>
