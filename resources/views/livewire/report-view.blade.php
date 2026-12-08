@@ -209,22 +209,14 @@
                                                 </flux:table.cell>
 
                                                 <flux:table.cell variant="strong" class="whitespace-nowrap">
-                                                    @if (in_array($transaction->type, [
-                                                            TransactionType::DEBIT, 
-                                                            TransactionType::TRANSFER, 
-                                                            TransactionType::WITHDRAWAL
-                                                        ])
-                                                    )
+                                                    @if (in_array($transaction->type, TransactionType::outflows(), true))
                                                         <span class="-mr-0.5">-</span>
                                                     @else
                                                         <span class="-mr-0.5 text-emerald-500">+</span>
                                                     @endif
 
                                                     <span @class([
-                                                        'text-emerald-500' => in_array($transaction->type, [
-                                                            TransactionType::CREDIT,
-                                                            TransactionType::DEPOSIT,
-                                                        ])
+                                                        'text-emerald-500' => in_array($transaction->type, TransactionType::inflows(), true)
                                                     ])>
                                                         ${{ Number::format($transaction->amount ?? 0, 2) }}
                                                     </span>

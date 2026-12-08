@@ -50,11 +50,12 @@ it('shows net worth at the selected point in time', function () {
         'date' => '2026-07-25',
     ]);
 
+    // Checking: 1,000 + 500 = 1,500. Card: 200 owed + 50 purchase = 250 owed.
     livewire(NetWorthHistory::class)
-        ->assertSee('$1,350.00')
+        ->assertSee('$1,250.00')
         ->call('nextDay')
         ->assertSet('selected_date', '2026-07-28')
-        ->assertSee('$1,250.00')
+        ->assertSee('$1,150.00')
         ->call('previousDay')
         ->assertSet('selected_date', '2026-07-27');
 });

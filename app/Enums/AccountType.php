@@ -12,6 +12,15 @@ enum AccountType: string
     case LOAN = 'loan';
     case SAVINGS = 'savings';
 
+    /**
+     * Debt accounts track what is owed, so their balance moves the opposite way:
+     * purchases (debits) increase it and payments (credits) pay it down.
+     */
+    public function isDebt(): bool
+    {
+        return in_array($this, [self::CREDIT_CARD, self::LOAN], true);
+    }
+
     public function label(): string
     {
         return match ($this) {

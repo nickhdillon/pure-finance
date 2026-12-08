@@ -27,22 +27,22 @@ class Accounts extends Component
             ->withSum([
                 // All transactions (available balance)
                 'transactions as all_deposits' => function (Builder $query) use ($today): void {
-                    $query->whereIn('type', [TransactionType::CREDIT, TransactionType::DEPOSIT])
+                    $query->whereIn('type', TransactionType::inflows())
                         ->whereDate('date', '<=', $today);
                 },
                 'transactions as all_debits' => function (Builder $query) use ($today): void {
-                    $query->whereIn('type', [TransactionType::DEBIT, TransactionType::TRANSFER, TransactionType::WITHDRAWAL])
+                    $query->whereIn('type', TransactionType::outflows())
                         ->whereDate('date', '<=', $today);
                 },
 
                 // Cleared only
                 'transactions as cleared_deposits' => function (Builder $query) use ($today): void {
-                    $query->whereIn('type', [TransactionType::CREDIT, TransactionType::DEPOSIT])
+                    $query->whereIn('type', TransactionType::inflows())
                         ->where('status', true)
                         ->whereDate('date', '<=', $today);
                 },
                 'transactions as cleared_debits' => function (Builder $query) use ($today): void {
-                    $query->whereIn('type', [TransactionType::DEBIT, TransactionType::TRANSFER, TransactionType::WITHDRAWAL])
+                    $query->whereIn('type', TransactionType::outflows())
                         ->where('status', true)
                         ->whereDate('date', '<=', $today);
                 },
@@ -50,23 +50,15 @@ class Accounts extends Component
             ->orderBy('name')
             ->get()
             ->map(function (Account $account): Account {
-                if (in_array($account->type, [AccountType::LOAN, AccountType::CREDIT_CARD], true)) {
-                    $account->available_balance = $account->initial_balance
-                        - ($account->all_debits ?? 0)
-                        + ($account->all_deposits ?? 0);
+                $account->available_balance = $account->balanceFrom(
+                    (float) ($account->all_deposits ?? 0),
+                    (float) ($account->all_debits ?? 0),
+                );
 
-                    $account->cleared_balance = $account->initial_balance
-                        - ($account->cleared_debits ?? 0)
-                        + ($account->cleared_deposits ?? 0);
-                } else {
-                    $account->available_balance = $account->initial_balance
-                        + ($account->all_deposits ?? 0)
-                        - ($account->all_debits ?? 0);
-
-                    $account->cleared_balance = $account->initial_balance
-                        + ($account->cleared_deposits ?? 0)
-                        - ($account->cleared_debits ?? 0);
-                }
+                $account->cleared_balance = $account->balanceFrom(
+                    (float) ($account->cleared_deposits ?? 0),
+                    (float) ($account->cleared_debits ?? 0),
+                );
 
                 return $account;
             });
@@ -92,13 +84,9 @@ class Accounts extends Component
 
         return view('livewire.accounts', [
             'grouped_accounts' => $grouped_accounts,
-            'net_worth' => collect($grouped_accounts)
-                ->map(function (array $group, string $group_name): float {
-                    return $group_name === 'debt'
-                        ? -$group['available_total']
-                        : $group['available_total'];
-                })
-                ->sum()
+            'net_worth' => $accounts->sum(
+                fn (Account $account): float => $account->netWorthFrom($account->available_balance)
+            ),
         ]);
     }
 }

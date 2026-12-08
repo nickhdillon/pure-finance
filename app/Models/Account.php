@@ -83,23 +83,36 @@ class Account extends Model
 
             $total_credits = $account->transactions()
                 ->where('date', '<=', $cutoff)
-                ->whereIn('type', [TransactionType::CREDIT, TransactionType::DEPOSIT])
+                ->whereIn('type', TransactionType::inflows())
                 ->sum('amount');
 
             $total_debits = $account->transactions()
                 ->where('date', '<=', $cutoff)
-                ->whereIn('type', [
-                    TransactionType::DEBIT,
-                    TransactionType::TRANSFER,
-                    TransactionType::WITHDRAWAL,
-                ])
+                ->whereIn('type', TransactionType::outflows())
                 ->sum('amount');
 
-            $balance = in_array($account->type, [AccountType::LOAN, AccountType::CREDIT_CARD], true)
-                ? $account->initial_balance - $total_debits + $total_credits
-                : $account->initial_balance + $total_credits - $total_debits;
-
-            $account->update(['balance' => $balance]);
+            $account->update(['balance' => $account->balanceFrom($total_credits, $total_debits)]);
         });
+    }
+
+    /**
+     * The balance after applying the given credit and debit totals to the initial balance.
+     * For debt accounts this is the amount owed, as a positive number.
+     */
+    public function balanceFrom(float $credits, float $debits): float
+    {
+        $initial = (float) $this->initial_balance;
+
+        return $this->type->isDebt()
+            ? $initial + $debits - $credits
+            : $initial + $credits - $debits;
+    }
+
+    /**
+     * How a balance counts toward net worth: what is owed on a debt account counts against it.
+     */
+    public function netWorthFrom(float $balance): float
+    {
+        return $this->type->isDebt() ? -$balance : $balance;
     }
 }

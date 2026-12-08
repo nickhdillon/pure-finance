@@ -83,7 +83,8 @@ class BillForm extends Component
         return [
             'account_id' => ['required', 'int', Rule::exists('accounts', 'id')->where('user_id', auth()->id())],
             'name' => ['required', 'string'],
-            'type' => ['required', Rule::enum(TransactionType::class)],
+            // Bills have no account to pay into, so they can't be debt payments.
+            'type' => ['required', Rule::enum(TransactionType::class)->except(TransactionType::DEBT_PAYMENT)],
             'category_id' => ['required', 'int', Rule::exists('categories', 'id')->where('user_id', auth()->id())],
             'amount' => ['required', 'decimal:0,2', 'numeric'],
             'date' => ['required', 'date'],
@@ -249,6 +250,7 @@ class BillForm extends Component
     public function getTransactionTypes(): self
     {
         $this->transaction_types = collect(TransactionType::cases())
+            ->reject(fn (TransactionType $type): bool => $type === TransactionType::DEBT_PAYMENT)
             ->sortBy('value')
             ->values()
             ->all();

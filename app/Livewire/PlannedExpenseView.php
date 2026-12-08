@@ -68,16 +68,10 @@ class PlannedExpenseView extends Component
             ->whereBetween('date', [$start, $end])
             ->where(fn(Builder $query) => $this->applyCategoryFilter($query))
             ->selectRaw("
-                SUM(CASE WHEN type IN (?, ?) THEN amount ELSE 0 END) as total_deposits,
-                SUM(CASE WHEN type IN (?, ?, ?) THEN amount ELSE 0 END) as total_debits,
+                SUM(CASE WHEN type IN ({$this->placeholders(TransactionType::inflows())}) THEN amount ELSE 0 END) as total_deposits,
+                SUM(CASE WHEN type IN ({$this->placeholders(TransactionType::outflows())}) THEN amount ELSE 0 END) as total_debits,
                 COUNT(*) as transaction_count
-            ", [
-                TransactionType::CREDIT,
-                TransactionType::DEPOSIT,
-                TransactionType::DEBIT,
-                TransactionType::TRANSFER,
-                TransactionType::WITHDRAWAL
-            ])
+            ", [...TransactionType::inflows(), ...TransactionType::outflows()])
             ->first();
     }
 
@@ -108,15 +102,9 @@ class PlannedExpenseView extends Component
             ->where(fn(Builder $query) => $this->applyCategoryFilter($query))
             ->selectRaw("
                 SUBSTR(date, 1, 7) as month,
-                SUM(CASE WHEN type IN (?, ?) THEN amount ELSE 0 END) as total_deposits,
-                SUM(CASE WHEN type IN (?, ?, ?) THEN amount ELSE 0 END) as total_debits
-            ", [
-                TransactionType::CREDIT,
-                TransactionType::DEPOSIT,
-                TransactionType::DEBIT,
-                TransactionType::TRANSFER,
-                TransactionType::WITHDRAWAL
-            ])
+                SUM(CASE WHEN type IN ({$this->placeholders(TransactionType::inflows())}) THEN amount ELSE 0 END) as total_deposits,
+                SUM(CASE WHEN type IN ({$this->placeholders(TransactionType::outflows())}) THEN amount ELSE 0 END) as total_debits
+            ", [...TransactionType::inflows(), ...TransactionType::outflows()])
             ->groupBy('month')
             ->orderBy('month', 'desc')
             ->get()
@@ -183,5 +171,13 @@ class PlannedExpenseView extends Component
         $this->getTotalSpentLastSixMonths();
 
         return view('livewire.planned-expense-view');
+    }
+
+    /**
+     * @param  list<TransactionType>  $types
+     */
+    private function placeholders(array $types): string
+    {
+        return implode(', ', array_fill(0, count($types), '?'));
     }
 }

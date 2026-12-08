@@ -51,17 +51,14 @@
                 @endif
 
                 <div class="flex items-center">
-                    @if (in_array($transaction->type, [TransactionType::DEBIT, TransactionType::TRANSFER, TransactionType::WITHDRAWAL]))
+                    @if (in_array($transaction->type, TransactionType::outflows(), true))
                         <span class="text-zinc-700 dark:text-zinc-200">-</span>
                     @else
                         <span class="text-emerald-500">+</span>
                     @endif
 
                     <span @class([
-                        '!text-emerald-500' => in_array($transaction->type, [
-                            TransactionType::CREDIT,
-                            TransactionType::DEPOSIT,
-                        ]),
+                        '!text-emerald-500' => in_array($transaction->type, TransactionType::inflows(), true),
                         'text-zinc-700 dark:text-zinc-200'
                     ])>
                         ${{ Number::format($transaction->amount ?? 0, 2) }}

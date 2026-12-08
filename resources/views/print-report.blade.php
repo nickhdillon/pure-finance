@@ -99,12 +99,7 @@
                     <td>{{ $transaction->snapshot['category']['name'] ?? '' }}</td>
                     <td>{{ $transaction->type->label() }}</td>
                     <td style="text-align: right;">
-                        @if (in_array($transaction->type, [
-                                TransactionType::DEBIT,
-                                TransactionType::TRANSFER,
-                                TransactionType::WITHDRAWAL
-                            ])
-                        )
+                        @if (in_array($transaction->type, TransactionType::outflows(), true))
                             <span>-</span>
                         @else
                             <span>+</span>

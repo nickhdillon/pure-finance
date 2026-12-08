@@ -38,7 +38,7 @@
                                 <flux:field>
                                     <flux:label>Account</flux:label>
 
-                                    <flux:select variant="listbox" placeholder="Select an account" wire:model='account_id' clearable>
+                                    <flux:select variant="listbox" placeholder="Select an account" wire:model.live='account_id' clearable>
                                         @foreach ($accounts as $account)
                                             <flux:select.option value="{{ $account->id }}">
                                                 {{ $account->name }}
@@ -62,25 +62,45 @@
                                 </flux:select>
 
                                 <flux:error name="type" />
+
+                                @if ($this->suggestsDebtPayment())
+                                    <flux:description>
+                                        Paying this off from one of your accounts? Record it on that account as a
+                                        <strong>Debt Payment</strong> instead, so both balances update.
+                                    </flux:description>
+                                @endif
                             </flux:field>
 
-                            <template x-cloak x-if="type === 'transfer'">
+                            <div x-cloak x-show="type === 'transfer' || type === 'debt_payment'">
                                 <flux:field>
-                                    <flux:label>Transfer To</flux:label>
+                                    <flux:label>
+                                        <span x-text="type === 'debt_payment' ? 'Pay To' : 'Transfer To'">
+                                            {{ $type === TransactionType::DEBT_PAYMENT ? 'Pay To' : 'Transfer To' }}
+                                        </span>
+                                    </flux:label>
 
-                                    <flux:select variant="listbox" placeholder="Select an account" wire:model.live='transfer_to' clearable>
-                                        @foreach ($accounts as $account)
-                                            @if ($account->id !== $account_id)
-                                                <flux:select.option value="{{ $account->id }}">
-                                                    {{ $account->name }}
+                                    <div wire:key="transfer-to-{{ $type?->value }}">
+                                        <flux:select
+                                            variant="listbox"
+                                            :placeholder="$type === TransactionType::DEBT_PAYMENT ? 'Select a credit card or loan' : 'Select an account'"
+                                            wire:model.live='transfer_to'
+                                            clearable
+                                        >
+                                            @foreach ($this->transferAccounts() as $transfer_account)
+                                                <flux:select.option value="{{ $transfer_account->id }}">
+                                                    {{ $transfer_account->name }}
                                                 </flux:select.option>
-                                            @endif
-                                        @endforeach
-                                    </flux:select>
+                                            @endforeach
+                                        </flux:select>
+                                    </div>
+
+                                    @if ($type === TransactionType::DEBT_PAYMENT && $this->transferAccounts()->isEmpty())
+                                        <flux:description>Add a credit card or loan account to record payments to it.</flux:description>
+                                    @endif
 
                                     <flux:error name="transfer_to" />
                                 </flux:field>
-                            </template>
+                            </div>
 
                             <x-categories :$categories :disabled="$type === TransactionType::CREDIT && $transfer_to" />
 

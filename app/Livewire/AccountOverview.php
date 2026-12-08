@@ -21,18 +21,24 @@ class AccountOverview extends Component
 
     public function render(): View
     {
+        $today = now('America/Chicago')->toDateString();
+
         $this->account
-            ->loadSum(['transactions as cleared_deposits' => function (Builder $query): void {
-                $query->whereIn('type', [TransactionType::CREDIT, TransactionType::DEPOSIT])
-                    ->where('status', true);
+            ->loadSum(['transactions as cleared_deposits' => function (Builder $query) use ($today): void {
+                $query->whereIn('type', TransactionType::inflows())
+                    ->where('status', true)
+                    ->whereDate('date', '<=', $today);
             }], 'amount')
-            ->loadSum(['transactions as cleared_debits' => function (Builder $query): void {
-                $query->whereIn('type', [TransactionType::DEBIT, TransactionType::TRANSFER, TransactionType::WITHDRAWAL])
-                    ->where('status', true);
+            ->loadSum(['transactions as cleared_debits' => function (Builder $query) use ($today): void {
+                $query->whereIn('type', TransactionType::outflows())
+                    ->where('status', true)
+                    ->whereDate('date', '<=', $today);
             }], 'amount');
 
-        $this->account->cleared_balance = $this->account->initial_balance +
-            ($this->account->cleared_deposits ?? 0) - ($this->account->cleared_debits ?? 0);
+        $this->account->cleared_balance = $this->account->balanceFrom(
+            (float) ($this->account->cleared_deposits ?? 0),
+            (float) ($this->account->cleared_debits ?? 0),
+        );
 
         return view('livewire.account-overview');
     }

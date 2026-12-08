@@ -26,15 +26,17 @@
                     @endforeach
                 </flux:select>
 
-                <flux:error name="account_type" />
+                <flux:error name="type" />
             </flux:field>
 
             <flux:field>
                 <flux:label>Initial Balance</flux:label>
 
+                <flux:description>For credit cards and loans, enter the amount currently owed.</flux:description>
+
                 <flux:input type="number" inputmode="decimal" wire:model='initial_balance' placeholder="100.00" step="0.01" :disabled="$account" required />
 
-                <flux:error name="name" />
+                <flux:error name="initial_balance" />
             </flux:field>
 
             <div class="flex gap-2 items-center">

@@ -6,7 +6,6 @@ namespace App\Livewire;
 
 use Livewire\Component;
 use App\Models\Account;
-use App\Enums\AccountType;
 use Carbon\CarbonImmutable;
 use Livewire\Attributes\On;
 use App\Enums\TransactionType;
@@ -76,16 +75,12 @@ class NetWorthHistory extends Component
         foreach ($sample_dates as $position => $date) {
             $transaction_sums["transactions as deposits_{$position}"] =
                 fn (Builder $query) => $query
-                    ->whereIn('type', [TransactionType::CREDIT, TransactionType::DEPOSIT])
+                    ->whereIn('type', TransactionType::inflows())
                     ->whereDate('date', '<=', $date->toDateString());
 
             $transaction_sums["transactions as debits_{$position}"] =
                 fn (Builder $query) => $query
-                    ->whereIn('type', [
-                        TransactionType::DEBIT,
-                        TransactionType::TRANSFER,
-                        TransactionType::WITHDRAWAL,
-                    ])
+                    ->whereIn('type', TransactionType::outflows())
                     ->whereDate('date', '<=', $date->toDateString());
         }
 
@@ -100,27 +95,17 @@ class NetWorthHistory extends Component
                 'axis_label' => $date->format('M j'),
                 'net_worth' => round(
                     $accounts->sum(
-                        fn (Account $account): float => $this->accountNetWorth(
-                            $account,
-                            (float) ($account->{"deposits_{$position}"} ?? 0),
-                            (float) ($account->{"debits_{$position}"} ?? 0),
+                        fn (Account $account): float => $account->netWorthFrom(
+                            $account->balanceFrom(
+                                (float) ($account->{"deposits_{$position}"} ?? 0),
+                                (float) ($account->{"debits_{$position}"} ?? 0),
+                            )
                         )
                     ),
                     2
                 ),
             ];
         });
-    }
-
-    private function accountNetWorth(Account $account, float $deposits, float $debits): float
-    {
-        $is_debt = in_array($account->type, [AccountType::LOAN, AccountType::CREDIT_CARD], true);
-
-        $balance = $is_debt
-            ? (float) $account->initial_balance - $debits + $deposits
-            : (float) $account->initial_balance + $deposits - $debits;
-
-        return $is_debt ? -$balance : $balance;
     }
 
     public function render(): View
