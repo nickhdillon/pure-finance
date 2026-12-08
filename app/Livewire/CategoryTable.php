@@ -6,7 +6,6 @@ namespace App\Livewire;
 
 use Flux\Flux;
 use Livewire\Component;
-use App\Models\Category;
 use Livewire\Attributes\On;
 use Livewire\WithPagination;
 use Illuminate\Contracts\View\View;
@@ -25,16 +24,16 @@ class CategoryTable extends Component
 
     public function delete(int $category_id): void
     {
-        $category = Category::find($category_id);
+        $category = auth()->user()->categories()->findOrFail($category_id);
 
         Flux::toast(
             variant: 'success',
-            text: "Successfully deleted the {$category?->name} category",
+            text: "Successfully deleted the {$category->name} category",
         );
 
         Flux::modals()->close();
 
-        $category?->delete();
+        $category->delete();
     }
 
     #[On('category-saved')]

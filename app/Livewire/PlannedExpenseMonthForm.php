@@ -20,7 +20,6 @@ class PlannedExpenseMonthForm extends Component
     #[Validate(['required', 'string'])]
     public string $name = '';
 
-    #[Validate(['required', 'int'])]
     public int $category_id;
 
     #[Validate(['required', 'decimal:0,2', 'numeric', 'min:1'])]
@@ -37,6 +36,7 @@ class PlannedExpenseMonthForm extends Component
     {
         return [
             'type' => ['required', Rule::enum(PlannedExpenseType::class)],
+            'category_id' => ['required', 'int', Rule::exists('categories', 'id')->where('user_id', auth()->id())],
         ];
     }
 

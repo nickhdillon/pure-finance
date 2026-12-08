@@ -81,10 +81,10 @@ class BillForm extends Component
     protected function rules(): array
     {
         return [
-            'account_id' => ['required', 'int'],
+            'account_id' => ['required', 'int', Rule::exists('accounts', 'id')->where('user_id', auth()->id())],
             'name' => ['required', 'string'],
             'type' => ['required', Rule::enum(TransactionType::class)],
-            'category_id' => ['required', 'int'],
+            'category_id' => ['required', 'int', Rule::exists('categories', 'id')->where('user_id', auth()->id())],
             'amount' => ['required', 'decimal:0,2', 'numeric'],
             'date' => ['required', 'date'],
             'frequency' => [

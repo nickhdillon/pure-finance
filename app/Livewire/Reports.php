@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use Flux\Flux;
-use App\Models\Report;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Illuminate\Contracts\View\View;
@@ -24,16 +23,16 @@ class Reports extends Component
 
     public function delete(int $report_id): void
     {
-        $report = Report::find($report_id);
+        $report = auth()->user()->reports()->findOrFail($report_id);
 
         Flux::toast(
             variant: 'success',
-            text: "Successfully deleted the {$report?->name} report",
+            text: "Successfully deleted the {$report->name} report",
         );
 
         Flux::modals()->close();
 
-        $report?->delete();
+        $report->delete();
     }
 
     public function render(): View

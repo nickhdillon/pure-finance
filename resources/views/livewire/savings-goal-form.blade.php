@@ -122,7 +122,7 @@
                         @endif
                     
                         <div class="ml-auto flex gap-2">
-                            <flux:button href="{{ $savings_goal ? route('savings-goal-view', $savings_goal) : route('dashboard') }}"
+                            <flux:button href="{{ $this->returnUrl }}"
                                 wire:navigate variant="outline" class="!px-4" size="sm">
                                 Cancel
                             </flux:button>

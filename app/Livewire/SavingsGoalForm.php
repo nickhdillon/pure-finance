@@ -9,14 +9,17 @@ use Carbon\Carbon;
 use Livewire\Component;
 use App\Models\SavingsGoal;
 use Livewire\Attributes\Validate;
+use Illuminate\Validation\Rule;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
+use App\Livewire\Concerns\ReturnsToPreviousPage;
 
 class SavingsGoalForm extends Component
 {
+    use ReturnsToPreviousPage;
+
     public ?SavingsGoal $savings_goal = null;
 
-    #[Validate(['required', 'int'])]
     public int $account_id;
 
     #[Validate(['required', 'string'])]
@@ -45,6 +48,13 @@ class SavingsGoalForm extends Component
     public array $months = [];
 
     public array $years = [];
+
+    protected function rules(): array
+    {
+        return [
+            'account_id' => ['required', 'int', Rule::exists('accounts', 'id')->where('user_id', auth()->id())],
+        ];
+    }
 
     protected function messages(): array
     {
@@ -109,6 +119,12 @@ class SavingsGoalForm extends Component
             text: 'Savings goal successfully ' . ($this->savings_goal ? 'updated' : 'created'),
         );
 
+        if ($this->savings_goal) {
+            $this->redirectToPreviousPage();
+
+            return;
+        }
+
         $this->redirectRoute('savings-goals', navigate: true);
     }
 
@@ -122,6 +138,13 @@ class SavingsGoalForm extends Component
         );
 
         $this->redirectRoute('savings-goals', navigate: true);
+    }
+
+    protected function fallbackUrl(): string
+    {
+        return $this->savings_goal
+            ? route('savings-goal-view', $this->savings_goal)
+            : route('savings-goals');
     }
 
     public function render(): View

@@ -46,6 +46,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('income', Income::class)->name('income');
 
     Route::get('planned-expense/{expense:slug}', PlannedExpenseView::class)
+        ->can('view', 'expense')
         ->name('planned-expense-view');
 
     Route::get('savings-goals', SavingsGoals::class)->name('savings-goals');
@@ -77,9 +78,12 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('report-form', ReportForm::class)->name('report-form');
 
-    Route::get('report-view/{report:slug}', ReportView::class)->name('report-view');
+    Route::get('report-view/{report:slug}', ReportView::class)
+        ->can('view', 'report')
+        ->name('report-view');
 
     Route::get('/reports/{report:slug}/print', PrintReportController::class)
+        ->can('view', 'report')
         ->name('print-report');
 
     Route::get('categories', CategoryTable::class)->name('categories');

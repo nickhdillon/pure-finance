@@ -6,7 +6,6 @@ namespace App\Livewire;
 
 use Flux\Flux;
 use Carbon\Carbon;
-use App\Models\Tag;
 use Livewire\Component;
 use App\Models\Account;
 use App\Models\Transaction;
@@ -19,9 +18,12 @@ use Illuminate\Support\Collection;
 use Illuminate\Contracts\View\View;
 use App\Rules\FrequencyIntervalRule;
 use App\Actions\CreateRecurringTransactions;
+use App\Livewire\Concerns\ReturnsToPreviousPage;
 
 class TransactionForm extends Component
 {
+    use ReturnsToPreviousPage;
+
     public ?Account $account = null;
 
     public ?Transaction $transaction = null;
@@ -67,17 +69,18 @@ class TransactionForm extends Component
     protected function rules(): array
     {
         return [
-            'account_id' => ['required', 'int', 'different:transfer_to'],
+            'account_id' => ['required', 'int', 'different:transfer_to', Rule::exists('accounts', 'id')->where('user_id', auth()->id())],
             'payee' => ['required', 'string'],
             'type' => ['required', Rule::enum(TransactionType::class)],
             'transfer_to' => [
                 'nullable',
                 'int',
                 'different:account_id',
+                Rule::exists('accounts', 'id')->where('user_id', auth()->id()),
                 Rule::requiredIf(fn(): bool => $this->type === TransactionType::TRANSFER),
             ],
             'amount' => ['required', 'decimal:0,2', 'numeric'],
-            'category_id' => ['required', 'int'],
+            'category_id' => ['required', 'int', Rule::exists('categories', 'id')->where('user_id', auth()->id())],
             'date' => ['required', 'date'],
             'tags' => ['nullable', 'array'],
             'notes' => ['nullable', 'string'],
@@ -222,7 +225,7 @@ class TransactionForm extends Component
 
     public function updatedTransferTo(): void
     {
-        if ($account = Account::find($this->transfer_to)?->name) {
+        if ($account = auth()->user()->accounts()->find($this->transfer_to)?->name) {
             $this->payee = $account;
         }
     }
@@ -248,7 +251,9 @@ class TransactionForm extends Component
 
     public function delete(Transaction $transaction): void
     {
-        $transaction?->delete();
+        $this->authorize('delete', $transaction);
+
+        $transaction->delete();
 
         Flux::toast(
             variant: 'success',
@@ -257,7 +262,7 @@ class TransactionForm extends Component
 
         Flux::modals()->close();
 
-        $this->redirectRoute('account-overview', $this->account, navigate: true);
+        $this->redirectToPreviousPage();
     }
 
     public function submit(
@@ -275,7 +280,7 @@ class TransactionForm extends Component
             $validated_data['attachments'] = $this->attachments;
         }
 
-        $current_tags = Tag::whereIn('name', $this->tags)->pluck('id')->toArray();
+        $current_tags = auth()->user()->tags()->whereIn('name', $this->tags)->pluck('id')->toArray();
 
         if ($this->transaction) {
             $this->transaction->tags()->sync($current_tags);
@@ -331,11 +336,25 @@ class TransactionForm extends Component
             return;
         }
 
+        if ($this->transaction) {
+            $this->redirectToPreviousPage();
+
+            return;
+        }
+
         $this->redirectRoute(
             name: 'account-overview',
             parameters: $this->account ?? Account::find($this->account_id),
             navigate: true
         );
+    }
+
+    protected function fallbackUrl(): string
+    {
+        // mount() sets the account when editing, so this still works after a delete.
+        return $this->account
+            ? route('account-overview', $this->account)
+            : route('transactions');
     }
 
     public function render(): View

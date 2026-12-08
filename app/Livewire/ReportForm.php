@@ -5,11 +5,8 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use Flux\Flux;
-use App\Models\Tag;
 use App\Models\Report;
-use App\Models\Account;
 use Livewire\Component;
-use App\Models\Category;
 use Illuminate\Support\Str;
 use App\Enums\TransactionType;
 use Prism\Prism\Facades\Prism;
@@ -20,10 +17,13 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use App\Livewire\Concerns\ReturnsToPreviousPage;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
 class ReportForm extends Component
 {
+    use ReturnsToPreviousPage;
+
     public Collection $accounts;
 
     public array $categories = [];
@@ -52,11 +52,11 @@ class ReportForm extends Component
     {
         return [
             'name' => ['required', 'string'],
-            'account_id' => ['nullable', 'int'],
+            'account_id' => ['nullable', 'int', Rule::exists('accounts', 'id')->where('user_id', auth()->id())],
             'type' => ['nullable', Rule::enum(TransactionType::class)],
             'payees' => ['nullable', 'array'],
-            'category_id' => ['nullable', 'int'],
-            'tag_id' => ['nullable', 'int'],
+            'category_id' => ['nullable', 'int', Rule::exists('categories', 'id')->where('user_id', auth()->id())],
+            'tag_id' => ['nullable', 'int', Rule::exists('tags', 'id')->where('user_id', auth()->id())],
             'date_range' => ['required']
         ];
     }
@@ -175,11 +175,11 @@ class ReportForm extends Component
 
     public function submit(): void
     {
-        $account_name = Account::find($this->account_id)?->name;
+        $account_name = auth()->user()->accounts()->find($this->account_id)?->name;
 
-        $category_name = Category::find($this->category_id)?->name;
+        $category_name = auth()->user()->categories()->find($this->category_id)?->name;
 
-        $tag_name = Tag::find($this->tag_id)?->name;
+        $tag_name = auth()->user()->tags()->find($this->tag_id)?->name;
 
         $payees = implode(', ', $this->payees);
 
@@ -203,7 +203,7 @@ class ReportForm extends Component
                 $query->whereIn('transactions.payee', $this->payees);
             })
             ->when($this->category_id, function (Builder $query): void {
-                $category = Category::with('children')->find($this->category_id);
+                $category = auth()->user()->categories()->with('children')->find($this->category_id);
 
                 if ($category) {
                     if (is_null($category->parent_id)) {
@@ -236,6 +236,11 @@ class ReportForm extends Component
         );
 
         $this->redirectRoute('report-view', $report, navigate: true);
+    }
+
+    protected function fallbackUrl(): string
+    {
+        return route('reports');
     }
 
     public function render(): View

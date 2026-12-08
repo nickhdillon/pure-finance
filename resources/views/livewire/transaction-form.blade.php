@@ -256,7 +256,7 @@
                 @endif
 
                 <div class="space-x-1 ml-auto text-sm text-white">
-                    <flux:button href="{{ route('dashboard') }}" wire:navigate variant="outline" class="!px-4" size="sm">
+                    <flux:button href="{{ $this->returnUrl }}" wire:navigate variant="outline" class="!px-4" size="sm">
                         Cancel
                     </flux:button>
                     

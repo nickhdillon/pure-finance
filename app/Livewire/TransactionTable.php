@@ -139,6 +139,8 @@ class TransactionTable extends Component
 
     public function toggleStatus(Transaction $transaction): void
     {
+        $this->authorize('update', $transaction);
+
         $transaction->update(['status' => ! $transaction->status]);
 
         Flux::toast(
@@ -151,6 +153,8 @@ class TransactionTable extends Component
 
     public function delete(Transaction $transaction): void
     {
+        $this->authorize('delete', $transaction);
+
         $transaction->delete();
 
         Flux::toast(

@@ -68,7 +68,7 @@
                     </div>
                 
                     <div class="sm:col-start-2 flex justify-end gap-2">
-                        <flux:button href="{{ route('reports') }}"
+                        <flux:button href="{{ $this->returnUrl }}"
                             wire:navigate variant="outline" class="px-4!" size="sm">
                             Cancel
                         </flux:button>

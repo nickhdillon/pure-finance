@@ -7,6 +7,7 @@ namespace App\Livewire;
 use Livewire\Component;
 use Illuminate\Support\Str;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Locked;
 use Livewire\WithFileUploads;
 use Livewire\Attributes\Validate;
 use Illuminate\Support\Collection;
@@ -28,10 +29,12 @@ class FileUploader extends Component
     ])]
     public ?array $files = [];
 
+    #[Locked]
     public Collection $uploaded_files;
 
     public string $selected_file = '';
 
+    #[Locked]
     public string $s3_path = 'files';
 
     public bool $disabled = false;
@@ -105,10 +108,20 @@ class FileUploader extends Component
         $this->resetFileInput();
     }
 
-    public function removeFile(string $file_name, string $file_id): void
+    public function removeFile(string $file_id): void
     {
-        if (Storage::disk('s3')->exists("{$this->s3_path}/{$file_name}")) {
-            Storage::disk('s3')->delete("{$this->s3_path}/{$file_name}");
+        // Only files this uploader is showing can be removed, and the name comes from
+        // our own list rather than the browser, so nothing else in the bucket can be touched.
+        $file = $this->uploaded_files->firstWhere('id', $file_id);
+
+        if (! $file) {
+            return;
+        }
+
+        $path = "{$this->s3_path}/" . basename($file['name']);
+
+        if (Storage::disk('s3')->exists($path)) {
+            Storage::disk('s3')->delete($path);
         }
 
         $this->uploaded_files = $this->uploaded_files

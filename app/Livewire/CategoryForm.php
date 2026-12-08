@@ -6,7 +6,6 @@ namespace App\Livewire;
 
 use Flux\Flux;
 use Livewire\Component;
-use App\Models\Category;
 use Livewire\Attributes\On;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -86,8 +85,8 @@ class CategoryForm extends Component
         $validated_data = $this->validate();
 
         if ($this->category) {
-            Category::query()
-                ->where('id', $this->category['id'])
+            auth()->user()->categories()
+                ->findOrFail($this->category['id'])
                 ->update($validated_data);
         } else {
             auth()->user()->categories()->create($validated_data);

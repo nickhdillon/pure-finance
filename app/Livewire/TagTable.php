@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use Flux\Flux;
-use App\Models\Tag;
 use Livewire\Component;
 use Livewire\Attributes\On;
 use Livewire\WithPagination;
@@ -25,16 +24,16 @@ class TagTable extends Component
 
     public function delete(int $tag_id): void
     {
-        $tag = Tag::find($tag_id);
+        $tag = auth()->user()->tags()->findOrFail($tag_id);
 
         Flux::toast(
             variant: 'success',
-            text: "Successfully deleted the {$tag?->name} tag",
+            text: "Successfully deleted the {$tag->name} tag",
         );
 
         Flux::modals()->close();
 
-        $tag?->delete();
+        $tag->delete();
     }
 
     #[On('tag-saved')]

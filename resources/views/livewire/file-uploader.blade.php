@@ -73,7 +73,7 @@
                             </div>
                         </div>
 
-                        <flux:button icon="x-mark" variant="ghost" class="h-7! w-7! text-red-500! rounded-md" type="button" wire:click="removeFile('{{ $file['name'] }}', '{{ $file['id'] }}')" />
+                        <flux:button icon="x-mark" variant="ghost" class="h-7! w-7! text-red-500! rounded-md" type="button" wire:click="removeFile(@js($file['id']))" />
                     </div>
                 @endforeach
             </div>

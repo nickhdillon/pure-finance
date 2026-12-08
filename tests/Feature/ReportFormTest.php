@@ -32,10 +32,16 @@ it('can create a new report', function () {
 
     $now = now();
 
+    $user = auth()->user();
+    $account = $user->accounts()->first();
+    $category = Category::factory()->for($user)->create();
+    $tag = $user->tags()->first();
+
     Transaction::factory(10)
-        ->for(Account::first())
-        ->hasAttached(Tag::first())
+        ->for($account)
+        ->hasAttached($tag)
         ->create([
+            'category_id' => $category->id,
             'type' => TransactionType::DEBIT,
             'payee' => 'Test Payee',
             'date' => (clone ($now)->subWeek())->format('Y-m-d')
@@ -43,11 +49,11 @@ it('can create a new report', function () {
 
     livewire(ReportForm::class)
         ->set('name', 'Test name')
-        ->set('account_id', Account::first()->id)
+        ->set('account_id', $account->id)
         ->set('type', TransactionType::DEBIT)
         ->set('payees', ['Test Payee'])
-        ->set('category_id', Category::first()->id)
-        ->set('tag_id', Tag::first()->id)
+        ->set('category_id', $category->id)
+        ->set('tag_id', $tag->id)
         ->set('date_range', [
             'start' => (clone $now)->subMonth(),
             'end' => $now
