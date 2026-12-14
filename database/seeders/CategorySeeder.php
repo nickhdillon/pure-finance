@@ -15,8 +15,6 @@ class CategorySeeder extends Seeder
      */
     public function run(): void
     {
-        User::factory()->create();
-
         $parent_categories = collect([
             'Auto & Transport',
             'Food',
