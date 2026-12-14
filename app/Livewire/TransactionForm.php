@@ -10,7 +10,6 @@ use Livewire\Component;
 use App\Models\Account;
 use App\Models\Transaction;
 use Livewire\Attributes\On;
-use App\Enums\AccountType;
 use App\Enums\TransactionType;
 use App\Actions\CreateTransfer;
 use Illuminate\Validation\Rule;
@@ -20,10 +19,12 @@ use Illuminate\Contracts\View\View;
 use App\Rules\FrequencyIntervalRule;
 use App\Actions\CreateRecurringTransactions;
 use App\Livewire\Concerns\ReturnsToPreviousPage;
+use App\Livewire\Concerns\ChoosesTransferAccount;
 
 class TransactionForm extends Component
 {
     use ReturnsToPreviousPage;
+    use ChoosesTransferAccount;
 
     public ?Account $account = null;
 
@@ -73,18 +74,7 @@ class TransactionForm extends Component
             'account_id' => ['required', 'int', 'different:transfer_to', Rule::exists('accounts', 'id')->where('user_id', auth()->id())],
             'payee' => ['required', 'string'],
             'type' => ['required', Rule::enum(TransactionType::class)],
-            'transfer_to' => [
-                'nullable',
-                'int',
-                'different:account_id',
-                Rule::exists('accounts', 'id')
-                    ->where('user_id', auth()->id())
-                    ->when(
-                        $this->type === TransactionType::DEBT_PAYMENT,
-                        fn ($rule) => $rule->whereIn('type', self::debtAccountTypes()),
-                    ),
-                Rule::requiredIf(fn(): bool => (bool) $this->type?->movesToAccount()),
-            ],
+            'transfer_to' => $this->transferToRules(),
             'amount' => ['required', 'decimal:0,2', 'numeric'],
             'category_id' => ['required', 'int', Rule::exists('categories', 'id')->where('user_id', auth()->id())],
             'date' => ['required', 'date'],
@@ -113,12 +103,7 @@ class TransactionForm extends Component
         return [
             'account_id.required' => 'The account field is required.',
             'category_id.required' => 'The category field is required.',
-            'transfer_to.required' => $this->type === TransactionType::DEBT_PAYMENT
-                ? 'Choose the credit card or loan you are paying.'
-                : 'Choose the account to transfer to.',
-            'transfer_to.exists' => $this->type === TransactionType::DEBT_PAYMENT
-                ? 'Choose one of your credit cards or loans.'
-                : 'The selected account is invalid.',
+            ...$this->transferToMessages(),
         ];
     }
 
@@ -163,39 +148,6 @@ class TransactionForm extends Component
             ->get();
 
         return $this;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function debtAccountTypes(): array
-    {
-        return collect(AccountType::cases())
-            ->filter(fn (AccountType $type): bool => $type->isDebt())
-            ->map(fn (AccountType $type): string => $type->value)
-            ->values()
-            ->all();
-    }
-
-    private function isDebtAccount(?int $account_id): bool
-    {
-        return (bool) $this->accounts->firstWhere('id', $account_id)?->type->isDebt();
-    }
-
-    /**
-     * Accounts that can receive this transfer or payment.
-     */
-    public function transferAccounts(): Collection
-    {
-        return $this->accounts
-            ->reject(fn (Account $account): bool => $account->id === $this->account_id)
-            ->when(
-                $this->type === TransactionType::DEBT_PAYMENT,
-                fn (Collection $accounts): Collection => $accounts->filter(
-                    fn (Account $account): bool => $account->type->isDebt()
-                ),
-            )
-            ->values();
     }
 
     /**
@@ -280,23 +232,12 @@ class TransactionForm extends Component
     }
 
     /**
-     * Only transfers and debt payments go to another account, and debt payments only to debts.
      * An existing transfer keeps its account: it already has a linked transaction there.
      */
     public function updatedType(): void
     {
-        if ($this->transaction) {
-            return;
-        }
-
-        $keep = match (true) {
-            ! $this->type?->movesToAccount() => false,
-            $this->type === TransactionType::DEBT_PAYMENT => $this->isDebtAccount($this->transfer_to),
-            default => true,
-        };
-
-        if (! $keep && $this->transfer_to) {
-            $this->transfer_to = null;
+        if (! $this->transaction && $this->clearInvalidTransferTo()) {
+            // The payee was filled in from the account that was just cleared.
             $this->payee = '';
         }
     }

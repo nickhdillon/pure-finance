@@ -1,5 +1,6 @@
 @use('App\Enums\BillAlert', 'BillAlert')
 @use('App\Enums\RecurringFrequency', 'RecurringFrequency')
+@use('App\Enums\TransactionType', 'TransactionType')
 
 @php
     $summary = $this->seriesSummary;
@@ -220,7 +221,7 @@
                             <flux:field>
                                 <flux:label>Type</flux:label>
 
-                                <flux:select variant="listbox" placeholder="Select a type" wire:model='type'>
+                                <flux:select variant="listbox" placeholder="Select a type" wire:model.live='type'>
                                     @foreach ($transaction_types as $transaction_type)
                                         <flux:select.option value="{{ $transaction_type->value }}">
                                             {{ $transaction_type->label() }}
@@ -232,8 +233,17 @@
                             </flux:field>
                         </div>
 
+                        {{-- Labels follow the type in the browser, so they change as soon as the type does. --}}
                         <flux:field>
-                            <flux:label>Account</flux:label>
+                            <flux:label>
+                                <span x-text="{ debt_payment: 'Pay From', transfer: 'Transfer From' }[$wire.type] ?? 'Account'">
+                                    {{ match ($type) {
+                                        TransactionType::DEBT_PAYMENT => 'Pay From',
+                                        TransactionType::TRANSFER => 'Transfer From',
+                                        default => 'Account',
+                                    } }}
+                                </span>
+                            </flux:label>
 
                             <flux:select variant="listbox" placeholder="Select an account" wire:model='account_id' clearable>
                                 @foreach ($accounts as $account)
@@ -245,6 +255,34 @@
 
                             <flux:error name="account_id" />
                         </flux:field>
+
+                        <div x-cloak x-show="$wire.type === 'debt_payment' || $wire.type === 'transfer'">
+                            <flux:field>
+                                <flux:label>
+                                    <span x-text="$wire.type === 'debt_payment' ? 'Pay To' : 'Transfer To'">
+                                        {{ $type === TransactionType::DEBT_PAYMENT ? 'Pay To' : 'Transfer To' }}
+                                    </span>
+                                </flux:label>
+
+                                {{-- Keyed by type so the listbox rebuilds when debt payments narrow the accounts. --}}
+                                <div wire:key="bill-transfer-to-{{ $type->value }}">
+                                    <flux:select
+                                        variant="listbox"
+                                        :placeholder="$type === TransactionType::DEBT_PAYMENT ? 'Select a credit card or loan' : 'Select an account'"
+                                        wire:model='transfer_to'
+                                        clearable
+                                    >
+                                        @foreach ($this->transferAccounts() as $transfer_account)
+                                            <flux:select.option value="{{ $transfer_account->id }}">
+                                                {{ $transfer_account->name }}
+                                            </flux:select.option>
+                                        @endforeach
+                                    </flux:select>
+                                </div>
+
+                                <flux:error name="transfer_to" />
+                            </flux:field>
+                        </div>
 
                         <x-categories :$categories />
                     </section>

@@ -26,7 +26,19 @@ class AccountForm extends Component
         return [
             'name' => ['required', 'string'],
             'type' => ['required', Rule::enum(AccountType::class)],
-            'initial_balance' => ['nullable', 'decimal:0,2', 'numeric'],
+            'initial_balance' => [
+                'nullable',
+                'decimal:0,2',
+                'numeric',
+                Rule::when(isset($this->type) && $this->type->isDebt(), ['min:0']),
+            ],
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'initial_balance.min' => 'Enter the amount owed as a positive number.',
         ];
     }
 

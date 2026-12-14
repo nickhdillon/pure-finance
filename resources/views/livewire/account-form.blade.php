@@ -32,7 +32,7 @@
             <flux:field>
                 <flux:label>Initial Balance</flux:label>
 
-                <flux:description>For credit cards and loans, enter the amount currently owed.</flux:description>
+                <flux:description class="mb-0! -mt-1!">For credit cards and loans, enter the amount currently owed.</flux:description>
 
                 <flux:input type="number" inputmode="decimal" wire:model='initial_balance' placeholder="100.00" step="0.01" :disabled="$account" required />
 

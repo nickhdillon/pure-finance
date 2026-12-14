@@ -28,6 +28,7 @@ class Bill extends Model
      */
     protected $fillable = [
         'account_id',
+        'transfer_to',
         'user_id',
         'parent_id',
         'name',

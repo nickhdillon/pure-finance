@@ -23,7 +23,7 @@ class CreateTransfer
             'notes' => $transaction->notes ?? null,
             'attachments' => $transaction->attachments ?? null,
             'status' => $transaction->status,
-            'is_recurring' => $transaction->is_recurring,
+            'is_recurring' => $transaction->is_recurring ?? false,
             'frequency' => $transaction->frequency ?? null,
             'recurring_end' => $transaction->recurring_end ?? null,
             'parent_id' => $transaction->id,

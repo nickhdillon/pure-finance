@@ -8,6 +8,7 @@ use Closure;
 use Flux\Flux;
 use Carbon\Carbon;
 use App\Models\Bill;
+use App\Models\Account;
 use Livewire\Component;
 use App\Enums\BillAlert;
 use Livewire\Attributes\On;
@@ -19,10 +20,14 @@ use App\Enums\RecurringFrequency;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Contracts\View\View;
+use App\Actions\CreateTransfer;
 use App\Actions\CreateRecurringBills;
+use App\Livewire\Concerns\ChoosesTransferAccount;
 
 class BillForm extends Component
 {
+    use ChoosesTransferAccount;
+
     public bool $show_bill_form = false;
 
     #[Reactive]
@@ -41,6 +46,8 @@ class BillForm extends Component
     public Collection $times;
 
     public int $account_id;
+
+    public ?int $transfer_to = null;
 
     public string $name = '';
 
@@ -82,9 +89,9 @@ class BillForm extends Component
     {
         return [
             'account_id' => ['required', 'int', Rule::exists('accounts', 'id')->where('user_id', auth()->id())],
+            'transfer_to' => $this->transferToRules(),
             'name' => ['required', 'string'],
-            // Bills have no account to pay into, so they can't be debt payments.
-            'type' => ['required', Rule::enum(TransactionType::class)->except(TransactionType::DEBT_PAYMENT)],
+            'type' => ['required', Rule::enum(TransactionType::class)],
             'category_id' => ['required', 'int', Rule::exists('categories', 'id')->where('user_id', auth()->id())],
             'amount' => ['required', 'decimal:0,2', 'numeric'],
             'date' => ['required', 'date'],
@@ -107,6 +114,7 @@ class BillForm extends Component
     {
         return [
             'category_id.required' => 'The category field is required.',
+            ...$this->transferToMessages(),
         ];
     }
 
@@ -149,6 +157,7 @@ class BillForm extends Component
 
         $this->bill = $bill;
         $this->account_id = $this->bill->account_id;
+        $this->transfer_to = $this->bill->transfer_to;
         $this->name = $this->bill->name;
         $this->type = $this->bill->type;
         $this->category_id = $this->bill->category_id;
@@ -172,6 +181,7 @@ class BillForm extends Component
         $this->reset([
             'bill',
             'account_id',
+            'transfer_to',
             'name',
             'category_id',
             'amount',
@@ -209,7 +219,7 @@ class BillForm extends Component
         $this->accounts = auth()
             ->user()
             ->accounts()
-            ->select(['id', 'name'])
+            ->select(['id', 'name', 'type'])
             ->orderBy('name')
             ->get();
 
@@ -250,12 +260,16 @@ class BillForm extends Component
     public function getTransactionTypes(): self
     {
         $this->transaction_types = collect(TransactionType::cases())
-            ->reject(fn (TransactionType $type): bool => $type === TransactionType::DEBT_PAYMENT)
             ->sortBy('value')
             ->values()
             ->all();
 
         return $this;
+    }
+
+    public function updatedType(): void
+    {
+        $this->clearInvalidTransferTo();
     }
 
     public function getTimes(): self
@@ -346,10 +360,13 @@ class BillForm extends Component
             $this->bill->update(['paid' => true]);
 
             if ($create_related_transaction) {
-                $this->bill->transaction()->updateOrCreate(
+                $transfer_to = $this->type->movesToAccount() ? $this->transfer_to : null;
+
+                $transaction = $this->bill->transaction()->updateOrCreate(
                     ['bill_id' => $this->bill->id],
                     [
                         'account_id' => $this->account_id,
+                        'transfer_to' => $transfer_to,
                         'category_id' => $this->category_id,
                         'type' => $this->type,
                         'amount' => $this->amount,
@@ -360,6 +377,11 @@ class BillForm extends Component
                         'status' => $cleared,
                     ]
                 );
+
+                // A debt payment or transfer also credits the account it pays into.
+                if ($transfer_to) {
+                    app(CreateTransfer::class)->handle(Account::findOrFail($transfer_to), $transaction);
+                }
             }
         }
 

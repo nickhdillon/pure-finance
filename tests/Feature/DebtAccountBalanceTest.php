@@ -85,6 +85,18 @@ it('subtracts credit card debt from net worth on the accounts page', function ()
         ->assertSee('$1,500.00');
 });
 
+it('shows money still owed in red and a paid-off debt in the normal color', function () {
+    addTransaction($this->card, TransactionType::DEBIT, 500);
+
+    livewire(AccountOverview::class, ['account' => $this->card])
+        ->assertSeeHtmlInOrder(['text-red-600 dark:text-red-400', '$500.00']);
+
+    addTransaction($this->card, TransactionType::CREDIT, 500);
+
+    livewire(AccountOverview::class, ['account' => $this->card->fresh()])
+        ->assertDontSeeHtml('text-red-600');
+});
+
 it('subtracts credit card debt from the net worth chart', function () {
     addTransaction($this->card, TransactionType::DEBIT, 500);
 

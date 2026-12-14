@@ -6,7 +6,6 @@ use App\Models\User;
 use App\Models\Account;
 use App\Models\Category;
 use App\Enums\AccountType;
-use App\Livewire\BillForm;
 use App\Livewire\AccountForm;
 use App\Models\Transaction;
 use App\Enums\TransactionType;
@@ -178,6 +177,15 @@ it('shows initial balance validation errors on the account form', function () {
         ->assertSee('initial balance field must have');
 });
 
+it('does not allow a negative starting balance on a debt account', function () {
+    livewire(AccountForm::class)
+        ->set('name', 'Visa 2')
+        ->set('type', AccountType::CREDIT_CARD)
+        ->set('initial_balance', -500)
+        ->call('submit')
+        ->assertHasErrors(['initial_balance' => 'min']);
+});
+
 it('converts existing transfers into debts to debt payments when migrating', function () {
     $to_card = Transaction::factory()->for($this->checking)->create([
         'type' => TransactionType::TRANSFER,
@@ -199,11 +207,6 @@ it('converts existing transfers into debts to debt payments when migrating', fun
     $migration->down();
 
     expect($to_card->fresh()->type)->toBe(TransactionType::TRANSFER);
-});
-
-it('keeps debt payments out of bills', function () {
-    livewire(BillForm::class)
-        ->assertSet('transaction_types', fn (array $types): bool => ! in_array(TransactionType::DEBT_PAYMENT, $types, true));
 });
 
 it('labels the to-account field for the type', function () {

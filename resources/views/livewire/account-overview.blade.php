@@ -44,7 +44,7 @@
                                     Initial Balance:
                                 </span>
 
-                                ${{ Number::format($account->initial_balance ?? 0, 2) }}
+                                <x-balance :amount="$account->initial_balance" :debt="$account->type->isDebt()" />
                             </p>
                         @else
                             <div class="space-y-2">
@@ -53,7 +53,7 @@
                                         Available:
                                     </span>
 
-                                    ${{ Number::format($account->balance ?? 0, 2) }}
+                                    <x-balance :amount="$account->balance" :debt="$account->type->isDebt()" />
                                 </p>
 
                                 <p>
@@ -61,7 +61,7 @@
                                         Cleared:
                                     </span>
 
-                                    ${{ Number::format($account->cleared_balance ?? 0, 2) }}
+                                    <x-balance :amount="$account->cleared_balance" :debt="$account->type->isDebt()" />
                                 </p>
                             </div>
                         @endif

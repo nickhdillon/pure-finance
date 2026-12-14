@@ -33,16 +33,16 @@
 
                                     <div class="w-full">
                                         @if ($account->transactions_count === 0)
-                                            ${{ Number::format($account->initial_balance ?? 0, 2) }}
+                                            <x-balance :amount="$account->initial_balance" :debt="$account->type->isDebt()" />
                                         @else
                                             <div class="flex items-center justify-between">
                                                 <span>
                                                     {{ $group_name === 'debt' ? 'Remaining' : 'Available' }}: 
-                                                    ${{ Number::format($account->balance ?? 0, 2) }}
+                                                    <x-balance :amount="$account->balance" :debt="$account->type->isDebt()" />
                                                 </span>
 
                                                 <span>
-                                                    Cleared: ${{ Number::format($account->cleared_balance ?? 0, 2) }}
+                                                    Cleared: <x-balance :amount="$account->cleared_balance" :debt="$account->type->isDebt()" />
                                                 </span>
                                             </div>
                                         @endif
@@ -57,13 +57,13 @@
                                     {{ $group_name === 'debt' ? 'Remaining' : 'Available' }} Total:
                                 </p>
 
-                                <p>${{ Number::format($group['available_total'] ?? 0, 2) }}</p>
+                                <x-balance :amount="$group['available_total']" :debt="$group_name === 'debt'" />
                             </div>
 
                             <div class="flex flex-col sm:flex-row sm:space-x-1">
                                 <p class="font-medium">Cleared Total:</p>
                                 
-                                <p class="text-right">${{ Number::format($group['cleared_total'] ?? 0, 2) }}</p>
+                                <x-balance :amount="$group['cleared_total']" :debt="$group_name === 'debt'" class="text-right" />
                             </div>
                         </div>
                     </div>

@@ -48,6 +48,7 @@ class CreateRecurringBills
         while ($date->toDateString() <= $end_of_year->toDateString()) {
             Bill::create([
                 'account_id' => $bill->account_id,
+                'transfer_to' => $bill->transfer_to,
                 'user_id' => $bill->user_id,
                 'parent_id' => $bill->seriesRootId(),
                 'name' => $bill->name,
