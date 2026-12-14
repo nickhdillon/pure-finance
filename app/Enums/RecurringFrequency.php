@@ -7,6 +7,7 @@ namespace App\Enums;
 enum RecurringFrequency: string
 {
     case ONE_TIME = 'one_time';
+    case WEEKLY = 'weekly';
     case BI_WEEKLY = 'bi_weekly';
     case MONTHLY = 'month';
     case QUARTERLY = 'quarter';
@@ -17,6 +18,7 @@ enum RecurringFrequency: string
     {
         return match ($this) {
             self::ONE_TIME => 'One Time',
+            self::WEEKLY => 'Week',
             self::BI_WEEKLY => '2 Weeks',
             self::MONTHLY => 'Month',
             self::QUARTERLY => '3 Months',

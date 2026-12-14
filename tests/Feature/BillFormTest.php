@@ -446,6 +446,123 @@ describe('recurring series', function () {
     });
 });
 
+describe('weekly series', function () {
+    beforeEach(function () {
+        Carbon::setTestNow(Carbon::parse('2026-12-01 12:00:00', 'America/Chicago'));
+
+        $this->createBill = function (RecurringFrequency $frequency, string $name = 'Groceries'): Bill {
+            $user = User::first();
+
+            livewire(BillForm::class)
+                ->set('account_id', $user->accounts()->first()->id)
+                ->set('name', $name)
+                ->set('type', TransactionType::DEBIT)
+                ->set('category_id', $user->categories()->first()->id)
+                ->set('amount', 150)
+                ->set('date', '2026-12-01')
+                ->set('frequency', $frequency)
+                ->call('submit')
+                ->assertHasNoErrors();
+
+            return Bill::where('name', $name)->whereNull('parent_id')->firstOrFail();
+        };
+    });
+
+    afterEach(fn () => Carbon::setTestNow());
+
+    it('creates weekly bills one week apart through the end of the year', function () {
+        $root = ($this->createBill)(RecurringFrequency::WEEKLY);
+
+        expect(seriesDates($root))->toBe(['2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29'])
+            ->and($root->series()->where('frequency', RecurringFrequency::WEEKLY)->count())->toBe(5);
+    });
+
+    it('edits this and future weekly bills', function () {
+        $root = ($this->createBill)(RecurringFrequency::WEEKLY);
+        $third = $root->children()->whereDate('date', '2026-12-15')->firstOrFail();
+
+        livewire(BillForm::class)
+            ->call('loadBill', $third->id)
+            ->set('amount', 175)
+            ->set('scope', 'future')
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        expect($root->series()->where('amount', 175)->count())->toBe(3)
+            ->and($root->series()->where('amount', 150)->count())->toBe(2);
+    });
+
+    it('rebuilds future weekly bills when rescheduling', function () {
+        $root = ($this->createBill)(RecurringFrequency::WEEKLY);
+        $third = $root->children()->whereDate('date', '2026-12-15')->firstOrFail();
+
+        livewire(BillForm::class)
+            ->call('loadBill', $third->id)
+            ->set('date', '2026-12-17')
+            ->set('scope', 'future')
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        expect(seriesDates($root))->toBe(['2026-12-01', '2026-12-08', '2026-12-17', '2026-12-24', '2026-12-31']);
+    });
+
+    it('switches a monthly bill to weekly', function () {
+        Carbon::setTestNow(Carbon::parse('2026-11-01 12:00:00', 'America/Chicago'));
+
+        $user = User::first();
+
+        livewire(BillForm::class)
+            ->set('account_id', $user->accounts()->first()->id)
+            ->set('name', 'Gym')
+            ->set('type', TransactionType::DEBIT)
+            ->set('category_id', $user->categories()->first()->id)
+            ->set('amount', 40)
+            ->set('date', '2026-11-03')
+            ->set('frequency', RecurringFrequency::MONTHLY)
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        $root = Bill::where('name', 'Gym')->whereNull('parent_id')->firstOrFail();
+
+        livewire(BillForm::class)
+            ->call('loadBill', $root->id)
+            ->set('frequency', RecurringFrequency::WEEKLY)
+            ->set('scope', 'all')
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        expect(seriesDates($root))->toBe([
+            '2026-11-03', '2026-11-10', '2026-11-17', '2026-11-24',
+            '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29',
+        ])->and($root->series()->where('frequency', RecurringFrequency::WEEKLY)->count())->toBe(9);
+    });
+
+    it('deletes this and future weekly bills', function () {
+        $root = ($this->createBill)(RecurringFrequency::WEEKLY);
+        $third = $root->children()->whereDate('date', '2026-12-15')->firstOrFail();
+
+        livewire(BillForm::class)
+            ->call('loadBill', $third->id)
+            ->set('scope', 'future')
+            ->call('delete')
+            ->assertHasNoErrors();
+
+        expect(seriesDates($root))->toBe(['2026-12-01', '2026-12-08']);
+    });
+
+    it('deletes all weekly bills', function () {
+        $root = ($this->createBill)(RecurringFrequency::WEEKLY);
+
+        livewire(BillForm::class)
+            ->call('loadBill', $root->children()->whereDate('date', '2026-12-22')->firstOrFail()->id)
+            ->set('scope', 'all')
+            ->call('delete')
+            ->assertHasNoErrors();
+
+        expect(Bill::where('name', 'Groceries')->count())->toBe(0);
+    });
+});
+
 test('component can render', function () {
     livewire(BillForm::class)
         ->assertHasNoErrors();

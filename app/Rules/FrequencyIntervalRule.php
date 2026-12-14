@@ -35,6 +35,7 @@ class FrequencyIntervalRule implements ValidationRule
         }
 
         match ($this->frequency) {
+            RecurringFrequency::WEEKLY => $start->addWeek()->isSameDay($end),
             RecurringFrequency::BI_WEEKLY => $start->addWeeks(2)->isSameDay($end),
             RecurringFrequency::MONTHLY => $start->addMonth()->isSameDay($end),
             RecurringFrequency::QUARTERLY => $start->addMonths(3)->isSameDay($end),

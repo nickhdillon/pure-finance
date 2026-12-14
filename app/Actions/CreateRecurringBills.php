@@ -92,6 +92,7 @@ class CreateRecurringBills
     private function frequencyToInterval(RecurringFrequency $frequency): CarbonInterval
     {
         return match ($frequency->value) {
+            'weekly' => CarbonInterval::week(),
             'bi_weekly' => CarbonInterval::weeks(2),
             'month' => CarbonInterval::month(),
             'quarter' => CarbonInterval::months(3),
