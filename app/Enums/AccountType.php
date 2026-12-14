@@ -21,6 +21,14 @@ enum AccountType: string
         return in_array($this, [self::CREDIT_CARD, self::LOAN], true);
     }
 
+    /**
+     * Debt accounts show what is still owed, not what can be spent.
+     */
+    public function balanceLabel(): string
+    {
+        return $this->isDebt() ? 'Remaining' : 'Available';
+    }
+
     public function label(): string
     {
         return match ($this) {

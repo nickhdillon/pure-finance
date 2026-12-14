@@ -37,7 +37,7 @@
                                         @else
                                             <div class="flex items-center justify-between">
                                                 <span>
-                                                    {{ $group_name === 'debt' ? 'Remaining' : 'Available' }}: 
+                                                    {{ $account->type->balanceLabel() }}:
                                                     <x-balance :amount="$account->balance" :debt="$account->type->isDebt()" />
                                                 </span>
 

@@ -50,7 +50,7 @@
                             <div class="space-y-2">
                                 <p>
                                     <span class="font-medium">
-                                        Available:
+                                        {{ $account->type->balanceLabel() }}:
                                     </span>
 
                                     <x-balance :amount="$account->balance" :debt="$account->type->isDebt()" />
