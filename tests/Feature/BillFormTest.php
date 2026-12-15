@@ -231,6 +231,102 @@ it('marks a bill paid as pending or cleared', function (bool $create_transaction
     'no transaction' => [false, false, 'cleared'],
 ]);
 
+it('records the chosen payment date on the bill and its transaction', function () {
+    $bill = Bill::factory()->for(auth()->user())->create([
+        'paid' => false,
+        'frequency' => RecurringFrequency::ONE_TIME,
+        'date' => '2026-11-01',
+    ]);
+
+    livewire(BillForm::class)
+        ->call('loadBill', $bill->id)
+        ->set('paid_date', '2026-11-09')
+        ->call('changePaidStatus', create_related_transaction: true)
+        ->assertHasNoErrors();
+
+    $bill->refresh();
+
+    expect($bill->paid_date->toDateString())->toBe('2026-11-09')
+        ->and($bill->transaction->date->toDateString())->toBe('2026-11-09');
+});
+
+it('records the payment date when marking paid without a transaction', function () {
+    $bill = Bill::factory()->for(auth()->user())->create(['paid' => false, 'frequency' => RecurringFrequency::ONE_TIME]);
+
+    livewire(BillForm::class)
+        ->call('loadBill', $bill->id)
+        ->set('paid_date', '2026-10-20')
+        ->call('changePaidStatus')
+        ->assertHasNoErrors();
+
+    expect($bill->fresh())
+        ->paid->toBeTrue()
+        ->transaction->toBeNull()
+        ->and($bill->fresh()->paid_date->toDateString())->toBe('2026-10-20');
+});
+
+it('defaults the payment date to the bill due date', function () {
+    $bill = Bill::factory()->for(auth()->user())->create([
+        'paid' => false,
+        'frequency' => RecurringFrequency::ONE_TIME,
+        'date' => '2026-11-01',
+    ]);
+
+    livewire(BillForm::class)
+        ->call('loadBill', $bill->id)
+        ->assertSet('paid_date', '2026-11-01')
+        ->call('changePaidStatus', create_related_transaction: true);
+
+    $bill->refresh();
+
+    expect($bill->paid_date->toDateString())->toBe('2026-11-01')
+        ->and($bill->transaction->date->toDateString())->toBe('2026-11-01');
+});
+
+it('shows the saved payment date when reopening a paid bill', function () {
+    $bill = Bill::factory()->for(auth()->user())->create([
+        'paid' => true,
+        'paid_date' => '2026-11-09',
+        'frequency' => RecurringFrequency::ONE_TIME,
+        'date' => '2026-11-01',
+    ]);
+
+    livewire(BillForm::class)
+        ->call('loadBill', $bill->id)
+        ->assertSet('paid_date', '2026-11-09');
+});
+
+it('requires a valid payment date to mark a bill paid', function () {
+    $bill = Bill::factory()->for(auth()->user())->create(['paid' => false, 'frequency' => RecurringFrequency::ONE_TIME]);
+
+    livewire(BillForm::class)
+        ->call('loadBill', $bill->id)
+        ->set('paid_date', '')
+        ->call('changePaidStatus', create_related_transaction: true)
+        ->assertHasErrors(['paid_date' => 'required']);
+
+    expect($bill->fresh())
+        ->paid->toBeFalse()
+        ->transaction->toBeNull();
+});
+
+it('clears the payment date when marking a bill unpaid', function () {
+    $bill = Bill::factory()->for(auth()->user())->create(['paid' => false, 'frequency' => RecurringFrequency::ONE_TIME]);
+
+    livewire(BillForm::class)
+        ->call('loadBill', $bill->id)
+        ->set('paid_date', '2026-10-20')
+        ->call('changePaidStatus');
+
+    livewire(BillForm::class)
+        ->call('loadBill', $bill->id)
+        ->call('changePaidStatus');
+
+    expect($bill->fresh())
+        ->paid->toBeFalse()
+        ->paid_date->toBeNull();
+});
+
 it('marks a pending bill and its transaction as cleared', function () {
     $bill = Bill::factory()->for(auth()->user())->create(['paid' => false, 'frequency' => RecurringFrequency::ONE_TIME]);
 

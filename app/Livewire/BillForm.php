@@ -65,6 +65,8 @@ class BillForm extends Component
 
     public bool $paid = false;
 
+    public ?string $paid_date = null;
+
     public ?array $attachments = [];
 
     public ?BillAlert $first_alert = null;
@@ -167,6 +169,7 @@ class BillForm extends Component
         $this->notes = $this->bill->notes;
         // A linked transaction means the bill was paid, even if older data never flipped the flag.
         $this->paid = $this->bill->paid || $this->bill->transaction()->exists();
+        $this->paid_date = ($this->bill->paid_date ?? $this->bill->date)->toDateString();
         $this->attachments = $this->bill->attachments;
         $this->first_alert = $this->bill->first_alert;
         $this->first_alert_time = $this->bill->first_alert_time;
@@ -189,6 +192,7 @@ class BillForm extends Component
             'frequency',
             'notes',
             'paid',
+            'paid_date',
             'attachments',
             'first_alert',
             'first_alert_time',
@@ -353,11 +357,13 @@ class BillForm extends Component
     public function changePaidStatus(bool $create_related_transaction = false, bool $cleared = false): void
     {
         if ($this->paid) {
-            $this->bill->update(['paid' => false]);
+            $this->bill->update(['paid' => false, 'paid_date' => null]);
 
             $this->bill->transaction?->delete();
         } else {
-            $this->bill->update(['paid' => true]);
+            $this->validate(['paid_date' => ['required', 'date']]);
+
+            $this->bill->update(['paid' => true, 'paid_date' => $this->paid_date]);
 
             if ($create_related_transaction) {
                 $transfer_to = $this->type->movesToAccount() ? $this->transfer_to : null;
@@ -371,7 +377,7 @@ class BillForm extends Component
                         'type' => $this->type,
                         'amount' => $this->amount,
                         'payee' => $this->name,
-                        'date' => now('America/Chicago')->toDateString(),
+                        'date' => $this->paid_date,
                         'notes' => $this->notes,
                         'attachments' => $this->attachments,
                         'status' => $cleared,

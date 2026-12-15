@@ -60,6 +60,10 @@
                         @else
                             <flux:badge size="sm">One time · {{ $bill->date->format('M j') }}</flux:badge>
                         @endif
+
+                        @if ($bill->paid_date && $bill->color_state !== 'unpaid')
+                            <flux:badge size="sm" icon="check">Paid {{ $bill->paid_date->format('M j') }}</flux:badge>
+                        @endif
                     </div>
 
                     @if ($bill->transaction)
@@ -85,7 +89,7 @@
                         </a>
                     @endif
 
-                    <div x-data="{ confirming: null, cleared: false }" wire:key="bill-actions-{{ $bill->id }}">
+                    <div x-data="{ confirming: null, create: true, cleared: false }" wire:key="bill-actions-{{ $bill->id }}">
                         <div x-show="confirming === null" class="flex gap-2">
                             @if ($bill->color_state === 'pending')
                                 <flux:button
@@ -118,65 +122,132 @@
                             </flux:modal.trigger>
                         </div>
 
-                        <div x-show="confirming === 'paid'" x-cloak role="group" aria-label="Mark as paid"
-                            class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 space-y-2.5 dark:border-emerald-800 dark:bg-emerald-950/40">
-                            <div class="flex items-center justify-between gap-2">
-                                <flux:text class="text-emerald-800! dark:text-emerald-200!">
-                                    Also create a matching transaction?
-                                </flux:text>
+                        <div
+                            x-show="confirming === 'paid'"
+                            x-cloak
+                            role="group"
+                            aria-label="Mark as paid"
+                            x-data="{
+                                due: @js($bill->date->toDateString()),
+                                get daysOff() {
+                                    if (! this.$wire.paid_date) return 0;
+
+                                    return Math.round((Date.parse(this.$wire.paid_date) - Date.parse(this.due)) / 86400000);
+                                },
+                                get timing() {
+                                    const days = Math.abs(this.daysOff);
+                                    const label = days + ' ' + (days === 1 ? 'day' : 'days');
+
+                                    if (this.daysOff > 0) return label + ' late';
+                                    if (this.daysOff < 0) return label + ' early';
+
+                                    return 'On the due date';
+                                },
+                            }"
+                            class="rounded-lg border border-zinc-200 divide-y divide-zinc-200 dark:border-white/10 dark:divide-white/10"
+                        >
+                            <div class="flex items-center justify-between gap-2 px-3 py-2">
+                                <flux:heading>Mark as paid</flux:heading>
 
                                 <flux:button variant="subtle" size="sm" x-on:click="confirming = null">Cancel</flux:button>
                             </div>
 
-                            <flux:checkbox
-                                x-model="cleared"
-                                label="Transaction has already cleared"
-                                description="Leave unchecked to mark it pending until it clears with your bank."
-                            />
+                            {{-- When it was paid --}}
+                            <div class="p-3 space-y-2">
+                                <flux:field>
+                                    <flux:label>Paid on</flux:label>
 
-                            <div class="flex gap-2">
+                                    <flux:date-picker wire:model="paid_date" with-today size="sm" />
+
+                                    <flux:error name="paid_date" />
+                                </flux:field>
+
+                                <flux:text class="text-xs">
+                                    Due {{ $bill->date->format('M j, Y') }} ·
+                                    <span
+                                        x-text="timing"
+                                        x-bind:class="daysOff > 0 ? 'text-amber-600 dark:text-amber-400' : ''"
+                                    ></span>
+                                </flux:text>
+                            </div>
+
+                            {{-- Matching transaction --}}
+                            <div class="p-3">
+                                <flux:checkbox
+                                    x-model="create"
+                                    label="Create a matching transaction"
+                                    description="Logged on the paid date, from this bill's account."
+                                />
+
+                                <flux:field x-show="create" class="pl-6.5 pt-3">
+                                    <flux:label>Status</flux:label>
+
+                                    <div class="flex items-center gap-1.5">
+                                        <flux:switch x-model="cleared" class="bg-amber-500! data-checked:bg-emerald-500!" />
+
+                                        <button type="button" class="text-sm text-zinc-500 dark:text-zinc-400 italic"
+                                            x-text="cleared ? 'Cleared' : 'Pending'"
+                                            x-on:click="cleared = ! cleared"
+                                        ></button>
+                                    </div>
+                                </flux:field>
+                            </div>
+
+                            <div class="p-3">
                                 <flux:button
                                     size="sm"
                                     variant="primary"
-                                    color="emerald" class="flex-1"
-                                    x-on:click="$wire.changePaidStatus(true, cleared)"
+                                    color="emerald"
+                                    icon="check"
+                                    class="w-full"
+                                    x-on:click="$wire.changePaidStatus(create, create && cleared)"
                                 >
-                                    Yes, create it
-                                </flux:button>
-
-                                <flux:button size="sm" class="flex-1" wire:click="changePaidStatus">
-                                    No, just mark paid
+                                    Mark as paid
                                 </flux:button>
                             </div>
                         </div>
 
-                        <div x-show="confirming === 'unpaid'" x-cloak role="group" aria-label="Mark as unpaid"
-                            @class([
-                                'rounded-lg border p-3 space-y-2.5',
-                                'border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/40' => $bill->transaction,
-                                'border-zinc-200 bg-zinc-50 dark:border-white/10 dark:bg-white/5' => ! $bill->transaction,
-                            ])>
-                            <div class="space-y-1">
-                                <flux:heading>Mark as unpaid?</flux:heading>
+                        <div
+                            x-show="confirming === 'unpaid'"
+                            x-cloak
+                            role="group"
+                            aria-label="Mark as unpaid"
+                            class="rounded-lg border border-zinc-200 divide-y divide-zinc-200 dark:border-white/10 dark:divide-white/10"
+                        >
+                            <div class="flex items-center justify-between gap-2 px-3 py-2">
+                                <flux:heading>Mark as unpaid</flux:heading>
+
+                                <flux:button variant="subtle" size="sm" x-on:click="confirming = null">Cancel</flux:button>
+                            </div>
+
+                            {{-- What changes --}}
+                            <div class="p-3 space-y-2">
+                                <flux:text>
+                                    This bill will show as unpaid again{{ $bill->paid_date ? ', and its ' . $bill->paid_date->format('M j') . ' payment date will be cleared' : '' }}.
+                                </flux:text>
 
                                 @if ($bill->transaction)
-                                    <flux:text class="text-red-800! dark:text-red-200!">
-                                        The {{ Number::currency($bill->transaction->amount) }} transaction linked to this bill will also be deleted.
-                                    </flux:text>
+                                    <div class="flex items-start gap-2 text-sm text-red-600 dark:text-red-400">
+                                        <flux:icon.exclamation-triangle variant="mini" class="shrink-0 mt-0.5 fill-red-500 dark:fill-red-400" />
+
+                                        <span>
+                                            The {{ Number::currency($bill->transaction->amount) }} transaction from
+                                            {{ $bill->transaction->date->format('M j') }} will be deleted.
+                                        </span>
+                                    </div>
                                 @else
-                                    <flux:text>This bill will show as unpaid again. No transaction is linked to it.</flux:text>
+                                    <flux:text class="text-xs">No transaction is linked to it.</flux:text>
                                 @endif
                             </div>
 
-                            <div class="flex gap-2">
-                                <flux:button size="sm" class="flex-1" x-on:click="confirming = null">Cancel</flux:button>
-
+                            <div class="p-3">
                                 <flux:button
                                     size="sm"
                                     :variant="$bill->transaction ? 'danger' : 'primary'"
-                                    class="flex-1" wire:click="changePaidStatus"
+                                    class="w-full"
+                                    wire:click="changePaidStatus"
                                 >
-                                    {{ $bill->transaction ? 'Unpay & delete' : 'Mark unpaid' }}
+                                    {{ $bill->transaction ? 'Unpay & delete transaction' : 'Mark as unpaid' }}
                                 </flux:button>
                             </div>
                         </div>
