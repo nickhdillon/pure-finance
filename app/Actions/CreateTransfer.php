@@ -17,7 +17,7 @@ class CreateTransfer
             'category_id' => $transaction->category_id,
             'type' => TransactionType::CREDIT,
             'transfer_to' => $transfer_to_account->id,
-            'amount' => $transaction->amount,
+            'amount' => $transaction->amountToTransferAccount(),
             'payee' => Account::find($transaction->account_id)->name,
             'date' => $transaction->date,
             'notes' => $transaction->notes ?? null,

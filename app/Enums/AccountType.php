@@ -10,6 +10,7 @@ enum AccountType: string
     case CREDIT_CARD = 'credit_card';
     case INVESTMENT = 'investment';
     case LOAN = 'loan';
+    case MORTGAGE = 'mortgage';
     case SAVINGS = 'savings';
 
     /**
@@ -18,7 +19,7 @@ enum AccountType: string
      */
     public function isDebt(): bool
     {
-        return in_array($this, [self::CREDIT_CARD, self::LOAN], true);
+        return in_array($this, [self::CREDIT_CARD, self::LOAN, self::MORTGAGE], true);
     }
 
     /**
@@ -36,6 +37,7 @@ enum AccountType: string
             self::CREDIT_CARD => 'Credit Card',
             self::INVESTMENT => 'Investment',
             self::LOAN => 'Loan',
+            self::MORTGAGE => 'Mortgage',
             self::SAVINGS => 'Savings',
         };
     }

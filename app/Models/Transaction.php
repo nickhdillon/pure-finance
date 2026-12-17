@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\TransactionType;
 use App\Enums\RecurringFrequency;
+use App\Models\Concerns\HasPaymentBreakdown;
 use Illuminate\Database\Eloquent\Model;
 use Cviebrock\EloquentSluggable\Sluggable;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,6 +18,7 @@ class Transaction extends Model
 {
     /** @use HasFactory<\Database\Factories\TransactionFactory> */
     use HasFactory;
+    use HasPaymentBreakdown;
     use Sluggable;
 
     /**
@@ -99,6 +101,15 @@ class Transaction extends Model
                 Account::find($transaction->transfer_to)?->recalculateBalance();
             }
         });
+    }
+
+    /**
+     * What the account this pays into is credited. A mortgage payment only pays down the
+     * principal: interest and escrow go to the lender, not toward the balance.
+     */
+    public function amountToTransferAccount(): float
+    {
+        return $this->principal ?? (float) $this->amount;
     }
 
     public function account(): BelongsTo

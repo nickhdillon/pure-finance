@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\BillAlert;
 use App\Enums\TransactionType;
 use App\Enums\RecurringFrequency;
+use App\Models\Concerns\HasPaymentBreakdown;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,6 +21,7 @@ class Bill extends Model
 {
     /** @use HasFactory<\Database\Factories\BillFactory> */
     use HasFactory;
+    use HasPaymentBreakdown;
 
     /**
      * The attributes that are mass assignable.

@@ -23,10 +23,12 @@ use Illuminate\Contracts\View\View;
 use App\Actions\CreateTransfer;
 use App\Actions\CreateRecurringBills;
 use App\Livewire\Concerns\ChoosesTransferAccount;
+use App\Livewire\Concerns\SplitsMortgagePayment;
 
 class BillForm extends Component
 {
     use ChoosesTransferAccount;
+    use SplitsMortgagePayment;
 
     public bool $show_bill_form = false;
 
@@ -96,6 +98,7 @@ class BillForm extends Component
             'type' => ['required', Rule::enum(TransactionType::class)],
             'category_id' => ['required', 'int', Rule::exists('categories', 'id')->where('user_id', auth()->id())],
             'amount' => ['required', 'decimal:0,2', 'numeric'],
+            ...$this->breakdownRules(),
             'date' => ['required', 'date'],
             'frequency' => [
                 'nullable',
@@ -117,6 +120,7 @@ class BillForm extends Component
         return [
             'category_id.required' => 'The category field is required.',
             ...$this->transferToMessages(),
+            ...$this->breakdownMessages(),
         ];
     }
 
@@ -164,6 +168,7 @@ class BillForm extends Component
         $this->type = $this->bill->type;
         $this->category_id = $this->bill->category_id;
         $this->amount = $this->bill->amount;
+        $this->fillBreakdown($this->bill);
         $this->date = $this->bill->date;
         $this->frequency = $this->bill->frequency;
         $this->notes = $this->bill->notes;
@@ -188,6 +193,7 @@ class BillForm extends Component
             'name',
             'category_id',
             'amount',
+            ...self::breakdownProperties(),
             'date',
             'frequency',
             'notes',
@@ -340,7 +346,9 @@ class BillForm extends Component
      */
     public function save(CreateRecurringBills $recurring_action): void
     {
-        $validated_data = $this->validate();
+        $this->syncPrincipalWithAmount();
+
+        $validated_data = $this->withBreakdown($this->validate());
 
         // Attachments and paid status only ever apply to this bill, so they don't need the question.
         $series_changes = Arr::except($validated_data, ['attachments', 'paid']);
@@ -366,6 +374,8 @@ class BillForm extends Component
             $this->bill->update(['paid' => true, 'paid_date' => $this->paid_date]);
 
             if ($create_related_transaction) {
+                $this->syncPrincipalWithAmount();
+
                 $transfer_to = $this->type->movesToAccount() ? $this->transfer_to : null;
 
                 $transaction = $this->bill->transaction()->updateOrCreate(
@@ -376,6 +386,7 @@ class BillForm extends Component
                         'category_id' => $this->category_id,
                         'type' => $this->type,
                         'amount' => $this->amount,
+                        ...$this->breakdown(),
                         'payee' => $this->name,
                         'date' => $this->paid_date,
                         'notes' => $this->notes,
@@ -384,7 +395,7 @@ class BillForm extends Component
                     ]
                 );
 
-                // A debt payment or transfer also credits the account it pays into.
+                // A debt payment or transfer also credits the account it pays into; a mortgage only its principal.
                 if ($transfer_to) {
                     app(CreateTransfer::class)->handle(Account::findOrFail($transfer_to), $transaction);
                 }
@@ -415,7 +426,9 @@ class BillForm extends Component
 
     public function submit(CreateRecurringBills $recurring_action): void
     {
-        $validated_data = $this->validate();
+        $this->syncPrincipalWithAmount();
+
+        $validated_data = $this->withBreakdown($this->validate());
 
         if ($this->bill) {
             $this->updateBill($validated_data, $recurring_action);

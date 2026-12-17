@@ -102,6 +102,11 @@
                                 </flux:field>
                             </div>
 
+                            {{-- Paying a mortgage splits the amount into its parts. --}}
+                            @if ($this->isMortgagePayment())
+                                <x-mortgage-breakdown />
+                            @endif
+
                             <x-categories :$categories :disabled="$type === TransactionType::CREDIT && $transfer_to" />
 
                             <x-tags :$user_tags :disabled="$type === TransactionType::CREDIT && $transfer_to" />

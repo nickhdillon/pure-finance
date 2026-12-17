@@ -20,11 +20,13 @@ use App\Rules\FrequencyIntervalRule;
 use App\Actions\CreateRecurringTransactions;
 use App\Livewire\Concerns\ReturnsToPreviousPage;
 use App\Livewire\Concerns\ChoosesTransferAccount;
+use App\Livewire\Concerns\SplitsMortgagePayment;
 
 class TransactionForm extends Component
 {
     use ReturnsToPreviousPage;
     use ChoosesTransferAccount;
+    use SplitsMortgagePayment;
 
     public ?Account $account = null;
 
@@ -76,6 +78,7 @@ class TransactionForm extends Component
             'type' => ['required', Rule::enum(TransactionType::class)],
             'transfer_to' => $this->transferToRules(),
             'amount' => ['required', 'decimal:0,2', 'numeric'],
+            ...$this->breakdownRules(),
             'category_id' => ['required', 'int', Rule::exists('categories', 'id')->where('user_id', auth()->id())],
             'date' => ['required', 'date'],
             'tags' => ['nullable', 'array'],
@@ -104,6 +107,7 @@ class TransactionForm extends Component
             'account_id.required' => 'The account field is required.',
             'category_id.required' => 'The category field is required.',
             ...$this->transferToMessages(),
+            ...$this->breakdownMessages(),
         ];
     }
 
@@ -127,6 +131,7 @@ class TransactionForm extends Component
             $this->type = $this->transaction->type;
             $this->transfer_to = $this->transaction->transfer_to;
             $this->amount = $this->transaction->amount;
+            $this->fillBreakdown($this->transaction);
             $this->category_id = $this->transaction->category_id;
             $this->date = $this->transaction->date;
             $this->tags = $this->transaction->tags->pluck('name')->toArray();
@@ -288,7 +293,9 @@ class TransactionForm extends Component
         CreateTransfer $transfer_action,
         CreateRecurringTransactions $recurring_action
     ): void {
-        $validated_data = $this->validate();
+        $this->syncPrincipalWithAmount();
+
+        $validated_data = $this->withBreakdown($this->validate());
 
         if ($this->transaction) {
             $validated_data['attachments'] = [
@@ -334,6 +341,7 @@ class TransactionForm extends Component
                 'payee',
                 'type',
                 'amount',
+                ...self::breakdownProperties(),
                 'category_id',
                 'date',
                 'tags',

@@ -65,7 +65,7 @@ class Accounts extends Component
 
         $group_definitions = [
             'banking' => [AccountType::CHECKING, AccountType::SAVINGS],
-            'debt' => [AccountType::CREDIT_CARD, AccountType::LOAN],
+            'debt' => [AccountType::CREDIT_CARD, AccountType::LOAN, AccountType::MORTGAGE],
             'investment' => [AccountType::INVESTMENT],
         ];
 

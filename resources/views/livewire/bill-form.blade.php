@@ -41,6 +41,16 @@
                         </flux:heading>
                     </div>
 
+                    @if ($bill->hasBreakdown())
+                        <flux:text class="-mt-2 text-xs tabular-nums">
+                            Principal {{ Number::currency($bill->principal) }}
+                            · Interest {{ Number::currency($bill->interest) }}
+                            @if ($bill->hasEscrow())
+                                · Escrow {{ Number::currency($bill->escrow) }}
+                            @endif
+                        </flux:text>
+                    @endif
+
                     <div class="flex flex-wrap gap-1.5">
                         <flux:badge
                             size="sm"
@@ -340,7 +350,7 @@
                                     <flux:select
                                         variant="listbox"
                                         :placeholder="$type === TransactionType::DEBT_PAYMENT ? 'Select a credit card or loan' : 'Select an account'"
-                                        wire:model='transfer_to'
+                                        wire:model.live='transfer_to'
                                         clearable
                                     >
                                         @foreach ($this->transferAccounts() as $transfer_account)
@@ -354,6 +364,11 @@
                                 <flux:error name="transfer_to" />
                             </flux:field>
                         </div>
+
+                        {{-- Paying a mortgage splits the amount into its parts. --}}
+                        @if ($this->isMortgagePayment())
+                            <x-mortgage-breakdown />
+                        @endif
 
                         <x-categories :$categories />
                     </section>
