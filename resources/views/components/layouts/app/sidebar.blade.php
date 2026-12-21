@@ -1,3 +1,5 @@
+@use('App\Actions\RollOverYear', 'RollOverYear')
+
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark">
 
@@ -249,6 +251,10 @@
     </flux:header>
 
     {{ $slot }}
+
+    @if (auth()->check() && RollOverYear::isDue(auth()->user()))
+        <livewire:year-rollover />
+    @endif
 
     @persist('toast')
         <flux:toast.group position="top end">

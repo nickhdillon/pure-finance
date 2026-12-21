@@ -33,6 +33,7 @@ class Bill extends Model
         'transfer_to',
         'user_id',
         'parent_id',
+        'rolled_over_from',
         'name',
         'type',
         'category_id',

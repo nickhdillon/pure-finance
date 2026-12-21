@@ -27,6 +27,7 @@ class User extends Authenticatable
         'name',
         'email',
         'preferred_homepage',
+        'rollover_year',
         'phone_numbers',
         'terms_accepted',
         'terms_accepted_at',
@@ -52,6 +53,7 @@ class User extends Authenticatable
     {
         return [
             'phone_numbers' => 'array',
+            'rollover_year' => 'int',
             'terms_accepted' => 'bool',
             'terms_accepted_at' => 'datetime',
             'email_verified_at' => 'datetime',

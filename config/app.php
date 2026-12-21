@@ -69,6 +69,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Year Rollover Date
+    |--------------------------------------------------------------------------
+    |
+    | Pretend "today" is this date (e.g. 2027-01-02) when deciding whether to
+    | offer the new-year rollover of recurring bills and income. Only honored
+    | in the local environment, so the prompt can be tried before January.
+    |
+    */
+
+    'rollover_date' => env('ROLLOVER_DATE'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
     |

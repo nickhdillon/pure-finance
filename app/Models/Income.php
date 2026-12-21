@@ -26,6 +26,7 @@ class Income extends Model
     protected $fillable = [
         'user_id',
         'parent_id',
+        'rolled_over_from',
         'account_id',
         'category_id',
         'transaction_id',
