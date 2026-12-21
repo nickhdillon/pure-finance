@@ -545,7 +545,7 @@
         </div>
 
         @if ($summary)
-            <x-bill-scope-modal
+            <x-series-scope-modal
                 name="save-bill"
                 heading="Save changes to {{ $bill->name }}"
                 description="This bill repeats. Which bills should get these changes?"
@@ -554,7 +554,7 @@
                 :$summary
             />
 
-            <x-bill-scope-modal
+            <x-series-scope-modal
                 name="delete-bill"
                 heading="Delete {{ $bill->name }}?"
                 description="This bill repeats. Which bills should be deleted?"

@@ -43,7 +43,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('planned-spending', PlannedSpending::class)->name('planned-spending');
 
-    Route::get('income', Income::class)->name('income');
+    Route::get('income/{income?}', Income::class)->name('income');
 
     Route::get('planned-expense/{expense:slug}', PlannedExpenseView::class)
         ->can('view', 'expense')

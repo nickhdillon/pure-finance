@@ -8,7 +8,7 @@
 
         <livewire:transaction-table defer />
 
-        <livewire:income />
+        <livewire:income-overview />
 
         <livewire:upcoming-bills />
 

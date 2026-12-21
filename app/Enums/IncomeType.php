@@ -21,7 +21,7 @@ enum IncomeType: string
     {
         return match ($this) {
             self::EXPECTED => 'emerald',
-            self::UNPLANNED => 'amber',
+            self::UNPLANNED => 'blue',
         };
     }
 }

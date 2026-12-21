@@ -1,188 +1,157 @@
-<div>
-    <x-card heading="Income">
+<div x-data="incomeMonths(@js($today->toDateString()), @js($start_month))" class="space-y-4 w-full">
+    <div class="flex items-center justify-between">
+        <flux:heading size="xl">
+            Income
+        </flux:heading>
+
+        <flux:button
+            icon="plus"
+            variant="primary"
+            size="sm"
+            x-on:click="$dispatch('set-income-date', { date: defaultDate }); $flux.modal('income-form').show()"
+        >
+            Add
+        </flux:button>
+    </div>
+
+    <section aria-label="Monthly income overview" class="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+        <flux:card class="p-3 space-y-0.25">
+            <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Monthly total</p>
+            <p class="text-lg font-semibold text-zinc-900 dark:text-white" x-text="money(summary.total)"></p>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400" x-text="countLabel(summary.counts.total)"></p>
+        </flux:card>
+
+        {{-- With unplanned income this month, pending folds into Received so Unplanned can take its card. --}}
+        <flux:card class="border-emerald-200! bg-emerald-50/50! p-3 dark:border-emerald-400/20! dark:bg-emerald-400/10! space-y-0.25">
+            <p class="text-xs font-medium text-emerald-700 dark:text-emerald-300">Received</p>
+            <p
+                class="text-lg font-semibold text-emerald-700 dark:text-emerald-200"
+                x-text="money(hasUnplanned ? summary.received + summary.pending : summary.received)"
+            ></p>
+            <p
+                class="text-xs text-emerald-700/75 dark:text-emerald-300/75"
+                x-text="hasUnplanned && summary.pending
+                    ? 'incl. ' + money(summary.pending) + ' pending'
+                    : countLabel(hasUnplanned ? summary.counts.received + summary.counts.pending : summary.counts.received)"
+            ></p>
+        </flux:card>
+
+        <flux:card x-show="! hasUnplanned" class="border-amber-200! bg-amber-50/50! p-3 dark:border-amber-400/20! dark:bg-amber-400/10! space-y-0.25">
+            <p class="text-xs font-medium text-amber-700 dark:text-amber-300">Pending</p>
+            <p class="text-lg font-semibold text-amber-700 dark:text-amber-200" x-text="money(summary.pending)"></p>
+            <p class="text-xs text-amber-700/75 dark:text-amber-300/75" x-text="countLabel(summary.counts.pending)"></p>
+        </flux:card>
+
+        <flux:card x-show="hasUnplanned" x-cloak class="border-blue-200! bg-blue-50/50! p-3 dark:border-blue-400/20! dark:bg-blue-400/10! space-y-0.25">
+            <p class="text-xs font-medium text-blue-700 dark:text-blue-300">Unplanned</p>
+            <p class="text-lg font-semibold text-blue-700 dark:text-blue-200" x-text="money(summary.unplanned)"></p>
+            <p class="text-xs text-blue-700/75 dark:text-blue-300/75" x-text="countLabel(summary.counts.unplanned)"></p>
+        </flux:card>
+
+        <flux:card class="p-3 space-y-0.25">
+            <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Upcoming</p>
+            <p class="text-lg font-semibold text-zinc-900 dark:text-white" x-text="money(summary.upcoming)"></p>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400" x-text="countLabel(summary.counts.upcoming)"></p>
+        </flux:card>
+    </section>
+
+    <x-card>
+        <x-slot:heading>
+            <flux:heading class="text-xl">
+                <p x-text="monthLabel" aria-live="polite"></p>
+            </flux:heading>
+        </x-slot:heading>
+
         <x-slot:button>
-            <flux:modal.trigger name="income-form">
-                <flux:button icon="plus" variant="primary" size="sm">
-                    Add
+            <flux:button.group>
+                <flux:button x-on:click="changeMonth(-1)" class="h-7! sm:h-8! px-1.5! sm:px-2!" variant="outline" size="sm" aria-label="Previous month">
+                    <flux:icon.chevron-left icon-variant="outline" class="h-[14px] w-[14px] stroke-2" />
                 </flux:button>
-            </flux:modal.trigger>
+
+                <flux:button size="sm" x-on:click="goToToday" class="h-7! sm:h-8! px-2! sm:px-4!">
+                    <span class="hidden sm:block">Today</span>
+                    <flux:icon.calendar icon-variant="outline" class="sm:hidden h-4 w-4 stroke-2" />
+                </flux:button>
+
+                <flux:button x-on:click="changeMonth(1)" class="h-7! sm:h-8! px-1.5! sm:px-2!" variant="outline" size="sm" aria-label="Next month">
+                    <flux:icon.chevron-right icon-variant="outline" class="h-[14px] w-[14px] stroke-2" />
+                </flux:button>
+            </flux:button.group>
         </x-slot:button>
-    
+
         <x-slot:content>
-            @php
-                $incomeCards = $this->incomeCards;
-                $showGroups = count($incomeCards) > 1;
-            @endphp
+            {{-- No divide-y here: hidden months would still pick up dividers. --}}
+            <div>
+                {{-- Each month is rendered once; switching months only changes which one shows. --}}
+                @foreach ($blocks as $month => $block)
+                    <x-income-groups
+                        :$block
+                        wire:key="income-month-{{ $month }}"
+                        x-show="month === '{{ $month }}'"
+                    />
+                @endforeach
 
-            <div class="divide-y divide-zinc-200 dark:divide-zinc-700">
-                @forelse ($incomeCards as $income_group)
-                    <div class="divide-y divide-zinc-200 dark:divide-zinc-700">
-                        @if ($showGroups)
-                            <p
-                                @class([
-                                    'text-emerald-600 dark:text-emerald-400' => $income_group['name'] === 'Expected',
-                                    'text-amber-500 dark:text-amber-500' => $income_group['name'] === 'Unplanned',
-                                    'text-sm px-3 py-2.5 font-semibold uppercase'
-                                ])
-                            >
-                                {{ $income_group['name'] }}
-                            </p>
-                        @endif
-
-                        <div class="divide-y divide-zinc-200 dark:divide-zinc-700">
-                            @forelse ($income_group['incomes'] as $income)
-                                <div class="flex items-center justify-between gap-3 p-3">
-                                    <div class="min-w-0">
-                                        <div class="flex items-center gap-1.5">
-                                            <p class="truncate text-sm font-medium">{{ $income->name }}</p>
-
-                                            @if ($income->received)
-                                                <flux:badge size="sm" color="emerald">Received</flux:badge>
-                                            @endif
-                                        </div>
-
-                                        <p class="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
-                                            {{ $income->date->format('M j, Y') }}
-
-                                            @if ($income->notes)
-                                                <span aria-hidden="true">·</span> {{ $income->notes }}
-                                            @endif
-                                        </p>
-                                    </div>
-
-                                    <div class="flex shrink-0 items-center gap-1.5">
-                                        <flux:dropdown position="bottom" align="end">
-                                            <flux:button
-                                                icon="ellipsis-horizontal"
-                                                variant="ghost"
-                                                size="sm"
-                                                inset="top bottom"
-                                                aria-label="Income actions"
-                                            />
-
-                                            <flux:menu>
-                                                @if (! $income->received)
-                                                    <flux:modal.trigger
-                                                        name="mark-income-received"
-                                                        wire:click="confirmReceipt({{ $income->id }})"
-                                                    >
-                                                        <flux:menu.item icon="check-circle">Mark received</flux:menu.item>
-                                                    </flux:modal.trigger>
-                                                @endif
-
-                                                <flux:modal.trigger
-                                                    name="income-form"
-                                                    x-on:click="$dispatch('load-income', { income_id: {{ $income->id }} })"
-                                                >
-                                                    <flux:menu.item icon="pencil">Edit</flux:menu.item>
-                                                </flux:modal.trigger>
-
-                                                <flux:modal.trigger name="delete-income" wire:click="confirmDelete({{ $income->id }})">
-                                                    <flux:menu.item icon="trash" class="text-red-600! dark:text-red-400!">
-                                                        Delete
-                                                    </flux:menu.item>
-                                                </flux:modal.trigger>
-                                            </flux:menu>
-                                        </flux:dropdown>
-
-                                        <p class="text-sm font-medium text-emerald-600 dark:text-emerald-400">
-                                            +${{ Number::format($income->amount, 2) }}
-                                        </p>
-                                    </div>
-                                </div>
-                            @empty
-                                <div class="p-2.5 text-sm italic font-medium text-center text-zinc-800 whitespace-nowrap dark:text-zinc-200">
-                                    No {{ Str::lower($income_group['name']) }} income yet...
-                                </div>
-                            @endforelse
-                        </div>
-
-                        @if ($showGroups)
-                            <div class="flex w-full items-center justify-between gap-2 bg-zinc-100/50 px-3 py-2.5 text-sm dark:bg-zinc-800">
-                                <p class="font-medium">Total {{ $income_group['name'] }}: </p>
-
-                                <p class="font-medium"> ${{ Number::format($income_group['total'], 2) }}</p>
-                            </div>
-                        @endif
-                    </div>
-                @empty
-                    <div class="p-2.5 text-sm italic font-medium text-center text-zinc-800 whitespace-nowrap dark:text-zinc-200">
-                        No income found...
-                    </div>
-                @endforelse
-
-                @if (filled($incomeCards))
-                    <div class="flex items-center font-medium justify-between space-x-1 py-2.5 px-3 text-sm w-full">
-                        <p>Total Income:</p>
-    
-                        <p>${{ Number::format($this->incomeTotal ?? 0, 2) }}</p>
-                    </div>
-                @endif
+                <div
+                    x-cloak
+                    x-show="! $wire.summaries[month]"
+                    class="p-8 text-center text-sm text-zinc-500 dark:text-zinc-400"
+                >
+                    No income this month
+                </div>
             </div>
         </x-slot:content>
     </x-card>
 
-    <flux:modal name="mark-income-received" class="w-full max-w-md">
-        <flux:heading size="lg">
-            Mark income as received?
-        </flux:heading>
-
-        <flux:text class="mt-2">
-            This will create a deposit transaction for this income and update your account balance.
-        </flux:text>
-
-        <div class="mt-5 space-y-4">
-            <flux:field>
-                <flux:label>Deposit to</flux:label>
-
-                <flux:select
-                    wire:model="receiving_account_id"
-                    variant="listbox"
-                    placeholder="Select an account"
-                >
-                    @foreach ($accounts as $account)
-                        <flux:select.option value="{{ $account->id }}">
-                            {{ $account->name }}
-                        </flux:select.option>
-                    @endforeach
-                </flux:select>
-
-                <flux:error name="receiving_account_id" />
-            </flux:field>
-
-            <x-categories :$categories />
-        </div>
-
-        <div class="mt-6 flex justify-end gap-2">
-            <flux:modal.close>
-                <flux:button variant="ghost" size="sm">Cancel</flux:button>
-            </flux:modal.close>
-
-            <flux:button variant="primary" size="sm" wire:click="markReceived">
-                Create transaction
-            </flux:button>
-        </div>
-    </flux:modal>
-
-    <flux:modal name="delete-income">
-        <flux:heading size="lg">Delete income?</flux:heading>
-
-        <flux:text class="mt-2">This will permanently remove this income entry.</flux:text>
-
-        <div class="mt-4 flex justify-end gap-2">
-            <flux:modal.close>
-                <flux:button variant="ghost" size="sm">Cancel</flux:button>
-            </flux:modal.close>
-
-            <flux:button
-                variant="danger"
-                size="sm"
-                wire:click="delete({{ $deleting_income_id }})"
-            >
-                Delete
-            </flux:button>
-        </div>
-    </flux:modal>
-
-    @livewire('income-form')
+    <livewire:income-form :income="$open_income" sync-url />
 </div>
+
+@script
+    <script>
+        Alpine.data('incomeMonths', (today, startMonth) => ({
+            today,
+            todayMonth: today.substring(0, 7),
+            month: startMonth,
+
+            changeMonth(offset) {
+                const [year, month] = this.month.split('-').map(Number);
+                const date = new Date(year, month - 1 + offset, 1);
+
+                this.month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+            },
+
+            goToToday() {
+                this.month = this.todayMonth;
+            },
+
+            get monthLabel() {
+                const [year, month] = this.month.split('-').map(Number);
+
+                return new Date(year, month - 1, 1).toLocaleDateString('default', { month: 'long', year: 'numeric' });
+            },
+
+            get summary() {
+                return this.$wire.summaries[this.month] ?? {
+                    total: 0, received: 0, pending: 0, upcoming: 0, unplanned: 0,
+                    counts: { total: 0, received: 0, pending: 0, upcoming: 0, unplanned: 0 },
+                };
+            },
+
+            get hasUnplanned() {
+                return this.summary.counts.unplanned > 0;
+            },
+
+            countLabel(count) {
+                return `${count} ${count === 1 ? 'payment' : 'payments'}`;
+            },
+
+            money(amount) {
+                return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+            },
+
+            // New income defaults to today, or the 1st of whichever month is showing.
+            get defaultDate() {
+                return this.month === this.todayMonth ? this.today : `${this.month}-01`;
+            },
+        }));
+    </script>
+@endscript

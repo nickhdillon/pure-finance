@@ -10,6 +10,7 @@ use App\Models\Concerns\HasPaymentBreakdown;
 use Illuminate\Database\Eloquent\Model;
 use Cviebrock\EloquentSluggable\Sluggable;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -140,5 +141,13 @@ class Transaction extends Model
     public function bill(): BelongsTo
     {
         return $this->belongsTo(Bill::class);
+    }
+
+    /**
+     * The income this deposit was logged for, when it was marked received.
+     */
+    public function income(): HasOne
+    {
+        return $this->hasOne(Income::class);
     }
 }

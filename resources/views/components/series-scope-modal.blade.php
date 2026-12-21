@@ -7,6 +7,10 @@
     'summary',
     'danger' => false,
     'warning' => null,
+    'noun' => 'bill',
+    'plural' => 'bills',
+    'kept' => 'Paid bills elsewhere in the series are kept.',
+    'event' => 'bill-submitted',
 ])
 
 <flux:modal :$name class="w-full max-w-sm">
@@ -18,13 +22,13 @@
         </div>
 
         <flux:radio.group wire:model="scope" variant="cards" class="flex-col">
-            <flux:radio value="this" label="This bill only" :description="$summary['this']" />
-            <flux:radio value="future" label="This and future bills" :description="$summary['future']" />
-            <flux:radio value="all" label="All bills in the series" :description="$summary['all']" />
+            <flux:radio value="this" label="This {{ $noun }} only" :description="$summary['this']" />
+            <flux:radio value="future" label="This and future {{ $plural }}" :description="$summary['future']" />
+            <flux:radio value="all" label="All {{ $plural }} in the series" :description="$summary['all']" />
         </flux:radio.group>
 
         @if ($danger)
-            <flux:text class="text-xs">Paid bills elsewhere in the series are kept.</flux:text>
+            <flux:text class="text-xs">{{ $kept }}</flux:text>
         @endif
 
         @if ($warning)
@@ -41,7 +45,7 @@
             <flux:button
                 size="sm"
                 wire:click="{{ $action }}"
-                x-on:click="$dispatch('bill-submitted')"
+                x-on:click="$dispatch('{{ $event }}')"
                 :variant="$danger ? 'danger' : 'primary'"
             >
                 {{ $confirm }}

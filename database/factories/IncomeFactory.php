@@ -22,6 +22,7 @@ class IncomeFactory extends Factory
             'amount' => $this->faker->randomFloat(2, 1, 10000),
             'type' => IncomeType::EXPECTED,
             'date' => $this->faker->date(),
+            'frequency' => null,
             'received' => false,
         ];
     }
