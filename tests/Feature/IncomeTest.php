@@ -54,7 +54,7 @@ function incomeDates(IncomeModel $income): array
 }
 
 it('can create expected and unplanned income', function (): void {
-    incomeForm()->call('submit')->assertHasNoErrors();
+    incomeForm(['frequency' => ''])->call('submit')->assertHasNoErrors();
 
     incomeForm(['name' => 'Birthday gift', 'amount' => '100.00', 'type' => IncomeType::UNPLANNED])
         ->call('submit')
@@ -72,12 +72,13 @@ it('requires an account and category', function (): void {
 });
 
 it('resets the form after creating income so another entry is created', function (): void {
-    incomeForm()
+    incomeForm(['frequency' => ''])
         ->call('submit')
         ->assertSet('income', null)
-        ->assertSet('name', '');
+        ->assertSet('name', '')
+        ->assertSet('frequency', IncomeFrequency::BI_WEEKLY->value);
 
-    incomeForm(['date' => '2026-11-20'])->call('submit')->assertHasNoErrors();
+    incomeForm(['date' => '2026-11-20', 'frequency' => ''])->call('submit')->assertHasNoErrors();
 
     expect($this->user->incomes()->count())->toBe(2);
 });
@@ -101,7 +102,7 @@ it('only allows a user to edit their own income', function (): void {
 })->throws(ModelNotFoundException::class);
 
 it('can create income that was already received without creating a transaction', function (): void {
-    incomeForm(['received' => true])->call('submit')->assertHasNoErrors();
+    incomeForm(['received' => true, 'frequency' => ''])->call('submit')->assertHasNoErrors();
 
     $income = $this->user->incomes()->sole();
 
@@ -109,6 +110,20 @@ it('can create income that was already received without creating a transaction',
         ->and($income->received_date->toDateString())->toBe('2026-11-06')
         ->and($income->transaction_id)->toBeNull()
         ->and($income->status)->toBe('received');
+});
+
+it('defaults to repeating every 2 weeks', function (): void {
+    livewire(IncomeForm::class)
+        ->assertSet('frequency', IncomeFrequency::BI_WEEKLY->value)
+        ->assertSeeInOrder(['Repeats', 'Every 2 weeks', 'Every week', 'Never']);
+});
+
+it('keeps income that never repeats set to never when editing', function (): void {
+    $income = IncomeModel::factory()->for($this->user)->create(['frequency' => null]);
+
+    livewire(IncomeForm::class)
+        ->call('loadIncome', $income->id)
+        ->assertSet('frequency', '');
 });
 
 it('creates weekly income through the end of the year', function (): void {
@@ -417,7 +432,7 @@ describe('income list', function (): void {
     it('refreshes when income is saved', function (): void {
         $component = livewire(Income::class)->assertSet('summaries', []);
 
-        incomeForm()->call('submit');
+        incomeForm(['frequency' => ''])->call('submit');
 
         $component->dispatch('income-saved')
             ->assertSee('Paycheck');
