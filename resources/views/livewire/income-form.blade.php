@@ -339,13 +339,13 @@
                                 <flux:label>Repeats</flux:label>
 
                                 <flux:select variant="listbox" wire:model="frequency">
-                                    <flux:select.option value="">Never</flux:select.option>
-
                                     @foreach (IncomeFrequency::cases() as $frequency_option)
                                         <flux:select.option value="{{ $frequency_option->value }}">
                                             {{ $frequency_option->label() }}
                                         </flux:select.option>
                                     @endforeach
+
+                                    <flux:select.option value="">Never</flux:select.option>
                                 </flux:select>
 
                                 <flux:error name="frequency" />
