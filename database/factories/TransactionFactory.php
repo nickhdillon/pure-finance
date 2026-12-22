@@ -9,7 +9,6 @@ use App\Models\Category;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use App\Enums\TransactionType;
-use App\Enums\RecurringFrequency;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -25,25 +24,6 @@ class TransactionFactory extends Factory
     public function definition(): array
     {
         $transaction_date = $this->faker->dateTimeBetween('-2 years', 'now');
-
-        $frequency = Arr::random(array_values(
-            array_filter(
-                RecurringFrequency::cases(),
-                fn(RecurringFrequency $case): bool =>
-                $case !== RecurringFrequency::ONE_TIME
-            )
-        ));
-
-        $modifier = match ($frequency) {
-            RecurringFrequency::WEEKLY => '+1 week',
-            RecurringFrequency::BI_WEEKLY => '+2 weeks',
-            RecurringFrequency::MONTHLY => '+1 month',
-            RecurringFrequency::QUARTERLY => '+3 months',
-            RecurringFrequency::SEMI_ANNUALLY => '+6 months',
-            RecurringFrequency::YEARLY => '+1 year',
-        };
-
-        $recurring_end = (clone $transaction_date)->modify($modifier);
 
         $payee = $this->faker->company();
 
@@ -62,9 +42,6 @@ class TransactionFactory extends Factory
             'date' => $transaction_date->format('Y-m-d'),
             'notes' => $this->faker->paragraph(4),
             'status' => Arr::random([true, false]),
-            'is_recurring' => Arr::random([true, false]),
-            'frequency' => $frequency,
-            'recurring_end' => $recurring_end->format('Y-m-d'),
         ];
     }
 }

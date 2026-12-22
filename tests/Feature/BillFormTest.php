@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Enums\RecurringFrequency;
+use App\Enums\BillFrequency;
 use App\Enums\TransactionType;
 use App\Livewire\BillForm;
 use App\Models\Account;
@@ -56,7 +56,7 @@ it('can create a bill', function () {
         ->set('category_id', $user->categories()->first()->id)
         ->set('amount', 100)
         ->set('date', now()->toDateString())
-        ->set('frequency', RecurringFrequency::MONTHLY)
+        ->set('frequency', BillFrequency::MONTHLY)
         ->call('submit')
         ->assertHasNoErrors()
         ->assertRedirectToRoute('bills');
@@ -74,7 +74,7 @@ it('creates monthly bills on the last day of each month when starting at month e
         ->set('category_id', $user->categories()->first()->id)
         ->set('amount', 100)
         ->set('date', '2026-08-31')
-        ->set('frequency', RecurringFrequency::MONTHLY)
+        ->set('frequency', BillFrequency::MONTHLY)
         ->call('submit')
         ->assertHasNoErrors();
 
@@ -92,7 +92,7 @@ it('creates monthly bills on the last day of each month when starting at month e
 });
 
 it('keeps calendar-based recurring bills at month end', function (
-    RecurringFrequency $frequency,
+    BillFrequency $frequency,
     string $start_date,
     string $expected_date,
 ) {
@@ -118,9 +118,9 @@ it('keeps calendar-based recurring bills at month end', function (
 
     Carbon::setTestNow();
 })->with([
-    'quarterly' => [RecurringFrequency::QUARTERLY, '2026-01-31', '2026-04-30'],
-    'semi-annually' => [RecurringFrequency::SEMI_ANNUALLY, '2026-01-31', '2026-07-31'],
-    'yearly from leap day' => [RecurringFrequency::YEARLY, '2024-02-29', '2025-02-28'],
+    'quarterly' => [BillFrequency::QUARTERLY, '2026-01-31', '2026-04-30'],
+    'semi-annually' => [BillFrequency::SEMI_ANNUALLY, '2026-01-31', '2026-07-31'],
+    'yearly from leap day' => [BillFrequency::YEARLY, '2024-02-29', '2025-02-28'],
 ]);
 
 it('keeps bi-weekly bills on an exact two-week interval', function () {
@@ -135,7 +135,7 @@ it('keeps bi-weekly bills on an exact two-week interval', function () {
         ->set('category_id', $user->categories()->first()->id)
         ->set('amount', 100)
         ->set('date', '2026-08-31')
-        ->set('frequency', RecurringFrequency::BI_WEEKLY)
+        ->set('frequency', BillFrequency::BI_WEEKLY)
         ->call('submit')
         ->assertHasNoErrors();
 
@@ -177,7 +177,7 @@ it('can create a bill and update all children', function () {
         ->set('category_id', $user->categories()->first()->id)
         ->set('amount', 100)
         ->set('date', now()->toDateString())
-        ->set('frequency', RecurringFrequency::MONTHLY)
+        ->set('frequency', BillFrequency::MONTHLY)
         ->call('submit')
         ->assertHasNoErrors()
         ->assertRedirectToRoute('bills');
@@ -216,7 +216,7 @@ it('can push to attachments', function () {
 });
 
 it('marks a bill paid as pending or cleared', function (bool $create_transaction, bool $cleared, string $state) {
-    $bill = Bill::factory()->for(auth()->user())->create(['paid' => false, 'frequency' => RecurringFrequency::ONE_TIME]);
+    $bill = Bill::factory()->for(auth()->user())->create(['paid' => false, 'frequency' => BillFrequency::ONE_TIME]);
 
     livewire(BillForm::class)
         ->call('loadBill', $bill->id)
@@ -234,7 +234,7 @@ it('marks a bill paid as pending or cleared', function (bool $create_transaction
 it('records the chosen payment date on the bill and its transaction', function () {
     $bill = Bill::factory()->for(auth()->user())->create([
         'paid' => false,
-        'frequency' => RecurringFrequency::ONE_TIME,
+        'frequency' => BillFrequency::ONE_TIME,
         'date' => '2026-11-01',
     ]);
 
@@ -251,7 +251,7 @@ it('records the chosen payment date on the bill and its transaction', function (
 });
 
 it('records the payment date when marking paid without a transaction', function () {
-    $bill = Bill::factory()->for(auth()->user())->create(['paid' => false, 'frequency' => RecurringFrequency::ONE_TIME]);
+    $bill = Bill::factory()->for(auth()->user())->create(['paid' => false, 'frequency' => BillFrequency::ONE_TIME]);
 
     livewire(BillForm::class)
         ->call('loadBill', $bill->id)
@@ -268,7 +268,7 @@ it('records the payment date when marking paid without a transaction', function 
 it('defaults the payment date to the bill due date', function () {
     $bill = Bill::factory()->for(auth()->user())->create([
         'paid' => false,
-        'frequency' => RecurringFrequency::ONE_TIME,
+        'frequency' => BillFrequency::ONE_TIME,
         'date' => '2026-11-01',
     ]);
 
@@ -283,11 +283,38 @@ it('defaults the payment date to the bill due date', function () {
         ->and($bill->transaction->date->toDateString())->toBe('2026-11-01');
 });
 
+it('defaults to today for a bill paid early, and rejects a later date', function () {
+    $this->travelTo(Carbon::parse('2026-10-28 20:00:00', 'America/Chicago'));
+
+    $bill = Bill::factory()->for(auth()->user())->create([
+        'paid' => false,
+        'frequency' => BillFrequency::ONE_TIME,
+        'date' => '2026-11-01',
+    ]);
+
+    $form = livewire(BillForm::class)
+        ->call('loadBill', $bill->id)
+        ->assertSet('paid_date', '2026-10-28')
+        ->set('paid_date', '2026-10-29')
+        ->call('changePaidStatus', create_related_transaction: true)
+        ->assertHasErrors('paid_date');
+
+    expect($bill->fresh())
+        ->paid->toBeFalse()
+        ->transaction->toBeNull();
+
+    $form->set('paid_date', '2026-10-28')
+        ->call('changePaidStatus', create_related_transaction: true)
+        ->assertHasNoErrors();
+
+    expect($bill->fresh()->transaction->date->toDateString())->toBe('2026-10-28');
+});
+
 it('shows the saved payment date when reopening a paid bill', function () {
     $bill = Bill::factory()->for(auth()->user())->create([
         'paid' => true,
         'paid_date' => '2026-11-09',
-        'frequency' => RecurringFrequency::ONE_TIME,
+        'frequency' => BillFrequency::ONE_TIME,
         'date' => '2026-11-01',
     ]);
 
@@ -297,7 +324,7 @@ it('shows the saved payment date when reopening a paid bill', function () {
 });
 
 it('requires a valid payment date to mark a bill paid', function () {
-    $bill = Bill::factory()->for(auth()->user())->create(['paid' => false, 'frequency' => RecurringFrequency::ONE_TIME]);
+    $bill = Bill::factory()->for(auth()->user())->create(['paid' => false, 'frequency' => BillFrequency::ONE_TIME]);
 
     livewire(BillForm::class)
         ->call('loadBill', $bill->id)
@@ -311,7 +338,7 @@ it('requires a valid payment date to mark a bill paid', function () {
 });
 
 it('clears the payment date when marking a bill unpaid', function () {
-    $bill = Bill::factory()->for(auth()->user())->create(['paid' => false, 'frequency' => RecurringFrequency::ONE_TIME]);
+    $bill = Bill::factory()->for(auth()->user())->create(['paid' => false, 'frequency' => BillFrequency::ONE_TIME]);
 
     livewire(BillForm::class)
         ->call('loadBill', $bill->id)
@@ -328,7 +355,7 @@ it('clears the payment date when marking a bill unpaid', function () {
 });
 
 it('marks a pending bill and its transaction as cleared', function () {
-    $bill = Bill::factory()->for(auth()->user())->create(['paid' => false, 'frequency' => RecurringFrequency::ONE_TIME]);
+    $bill = Bill::factory()->for(auth()->user())->create(['paid' => false, 'frequency' => BillFrequency::ONE_TIME]);
 
     livewire(BillForm::class)
         ->call('loadBill', $bill->id)
@@ -408,7 +435,7 @@ describe('recurring series', function () {
             ->set('category_id', $user->categories()->first()->id)
             ->set('amount', 1000)
             ->set('date', '2026-01-15')
-            ->set('frequency', RecurringFrequency::MONTHLY)
+            ->set('frequency', BillFrequency::MONTHLY)
             ->call('submit');
 
         $this->root = Bill::where('name', 'Rent')->whereNull('parent_id')->firstOrFail();
@@ -546,7 +573,7 @@ describe('weekly series', function () {
     beforeEach(function () {
         Carbon::setTestNow(Carbon::parse('2026-12-01 12:00:00', 'America/Chicago'));
 
-        $this->createBill = function (RecurringFrequency $frequency, string $name = 'Groceries'): Bill {
+        $this->createBill = function (BillFrequency $frequency, string $name = 'Groceries'): Bill {
             $user = User::first();
 
             livewire(BillForm::class)
@@ -567,14 +594,14 @@ describe('weekly series', function () {
     afterEach(fn () => Carbon::setTestNow());
 
     it('creates weekly bills one week apart through the end of the year', function () {
-        $root = ($this->createBill)(RecurringFrequency::WEEKLY);
+        $root = ($this->createBill)(BillFrequency::WEEKLY);
 
         expect(seriesDates($root))->toBe(['2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29'])
-            ->and($root->series()->where('frequency', RecurringFrequency::WEEKLY)->count())->toBe(5);
+            ->and($root->series()->where('frequency', BillFrequency::WEEKLY)->count())->toBe(5);
     });
 
     it('edits this and future weekly bills', function () {
-        $root = ($this->createBill)(RecurringFrequency::WEEKLY);
+        $root = ($this->createBill)(BillFrequency::WEEKLY);
         $third = $root->children()->whereDate('date', '2026-12-15')->firstOrFail();
 
         livewire(BillForm::class)
@@ -589,7 +616,7 @@ describe('weekly series', function () {
     });
 
     it('rebuilds future weekly bills when rescheduling', function () {
-        $root = ($this->createBill)(RecurringFrequency::WEEKLY);
+        $root = ($this->createBill)(BillFrequency::WEEKLY);
         $third = $root->children()->whereDate('date', '2026-12-15')->firstOrFail();
 
         livewire(BillForm::class)
@@ -614,7 +641,7 @@ describe('weekly series', function () {
             ->set('category_id', $user->categories()->first()->id)
             ->set('amount', 40)
             ->set('date', '2026-11-03')
-            ->set('frequency', RecurringFrequency::MONTHLY)
+            ->set('frequency', BillFrequency::MONTHLY)
             ->call('submit')
             ->assertHasNoErrors();
 
@@ -622,7 +649,7 @@ describe('weekly series', function () {
 
         livewire(BillForm::class)
             ->call('loadBill', $root->id)
-            ->set('frequency', RecurringFrequency::WEEKLY)
+            ->set('frequency', BillFrequency::WEEKLY)
             ->set('scope', 'all')
             ->call('submit')
             ->assertHasNoErrors();
@@ -630,11 +657,11 @@ describe('weekly series', function () {
         expect(seriesDates($root))->toBe([
             '2026-11-03', '2026-11-10', '2026-11-17', '2026-11-24',
             '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29',
-        ])->and($root->series()->where('frequency', RecurringFrequency::WEEKLY)->count())->toBe(9);
+        ])->and($root->series()->where('frequency', BillFrequency::WEEKLY)->count())->toBe(9);
     });
 
     it('deletes this and future weekly bills', function () {
-        $root = ($this->createBill)(RecurringFrequency::WEEKLY);
+        $root = ($this->createBill)(BillFrequency::WEEKLY);
         $third = $root->children()->whereDate('date', '2026-12-15')->firstOrFail();
 
         livewire(BillForm::class)
@@ -647,7 +674,7 @@ describe('weekly series', function () {
     });
 
     it('deletes all weekly bills', function () {
-        $root = ($this->createBill)(RecurringFrequency::WEEKLY);
+        $root = ($this->createBill)(BillFrequency::WEEKLY);
 
         livewire(BillForm::class)
             ->call('loadBill', $root->children()->whereDate('date', '2026-12-22')->firstOrFail()->id)

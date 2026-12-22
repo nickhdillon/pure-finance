@@ -1,5 +1,5 @@
 @use('App\Enums\BillAlert', 'BillAlert')
-@use('App\Enums\RecurringFrequency', 'RecurringFrequency')
+@use('App\Enums\BillFrequency', 'BillFrequency')
 @use('App\Enums\TransactionType', 'TransactionType')
 
 @php
@@ -167,7 +167,7 @@
                                 <flux:field>
                                     <flux:label>Paid on</flux:label>
 
-                                    <flux:date-picker wire:model="paid_date" with-today size="sm" />
+                                    <flux:date-picker wire:model="paid_date" :max="today('America/Chicago')->toDateString()" with-today size="sm" />
 
                                     <flux:error name="paid_date" />
                                 </flux:field>
@@ -392,9 +392,9 @@
                                 <flux:label>Repeats</flux:label>
 
                                 <flux:select variant="listbox" placeholder="Select..." wire:model='frequency'>
-                                    @foreach (RecurringFrequency::cases() as $frequency_option)
+                                    @foreach (BillFrequency::cases() as $frequency_option)
                                         <flux:select.option value="{{ $frequency_option->value }}">
-                                            {{ $frequency_option === RecurringFrequency::ONE_TIME ? 'Never' : 'Every ' . $frequency_option->label() }}
+                                            {{ $frequency_option === BillFrequency::ONE_TIME ? 'Never' : 'Every ' . $frequency_option->label() }}
                                         </flux:select.option>
                                     @endforeach
                                 </flux:select>

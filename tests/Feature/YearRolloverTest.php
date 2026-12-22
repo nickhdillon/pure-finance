@@ -7,7 +7,7 @@ use App\Actions\CreateRecurringIncome;
 use App\Actions\RollOverYear;
 use App\Enums\IncomeFrequency;
 use App\Enums\IncomeType;
-use App\Enums\RecurringFrequency;
+use App\Enums\BillFrequency;
 use App\Enums\TransactionType;
 use App\Livewire\YearRollover;
 use App\Models\Account;
@@ -37,7 +37,7 @@ afterEach(fn () => Carbon::setTestNow());
 /**
  * A bill series like the bill form makes, generated through the end of 2026.
  */
-function billSeries(string $name, string $starts, RecurringFrequency $frequency, array $attributes = []): Bill
+function billSeries(string $name, string $starts, BillFrequency $frequency, array $attributes = []): Bill
 {
     $bill = Bill::factory()->for(test()->user)->create([
         'account_id' => test()->account->id,
@@ -80,7 +80,7 @@ function lastOf(Bill|Income $root): Bill|Income
 }
 
 it('asks to roll over last year’s recurring bills and income in a new year', function () {
-    $rent = billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY);
+    $rent = billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY);
     $paycheck = incomeSeries('Paycheck', '2026-01-02', IncomeFrequency::BI_WEEKLY);
 
     livewire(YearRollover::class)
@@ -96,7 +96,7 @@ it('asks to roll over last year’s recurring bills and income in a new year', f
 });
 
 it('does not ask once the year has been rolled over or skipped', function () {
-    billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY);
+    billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY);
 
     $this->user->update(['rollover_year' => 2027]);
 
@@ -108,7 +108,7 @@ it('does not ask once the year has been rolled over or skipped', function () {
 it('does not ask mid-year about the year before', function () {
     Carbon::setTestNow(Carbon::parse('2026-12-21 09:00:00', 'America/Chicago'));
 
-    billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY);
+    billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY);
 
     livewire(YearRollover::class)->assertSet('show', false);
 });
@@ -120,7 +120,7 @@ it('marks the year handled without asking when nothing recurred last year', func
         'account_id' => $this->account->id,
         'category_id' => $this->category->id,
         'date' => '2026-06-01',
-        'frequency' => RecurringFrequency::ONE_TIME,
+        'frequency' => BillFrequency::ONE_TIME,
     ]);
 
     $this->actingAs($user);
@@ -131,7 +131,7 @@ it('marks the year handled without asking when nothing recurred last year', func
 });
 
 it('rolls a monthly bill over into a new series for the whole year', function () {
-    $rent = billSeries('Rent', '2026-01-15', RecurringFrequency::MONTHLY, ['notes' => 'Landlord']);
+    $rent = billSeries('Rent', '2026-01-15', BillFrequency::MONTHLY, ['notes' => 'Landlord']);
     $last_year = $rent->series()->pluck('id');
 
     livewire(YearRollover::class)
@@ -154,7 +154,7 @@ it('rolls a monthly bill over into a new series for the whole year', function ()
 });
 
 it('keeps an end-of-month bill on the last day of each month', function () {
-    billSeries('Card', '2026-01-31', RecurringFrequency::MONTHLY);
+    billSeries('Card', '2026-01-31', BillFrequency::MONTHLY);
 
     livewire(YearRollover::class)->call('rollOver');
 
@@ -181,8 +181,8 @@ it('continues a bi-weekly paycheck on its usual cadence', function () {
 });
 
 it('uses the date and amount chosen for each one, and leaves out the unchecked ones', function () {
-    $rent = lastOf(billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY));
-    $gym = lastOf(billSeries('Gym', '2026-01-05', RecurringFrequency::MONTHLY));
+    $rent = lastOf(billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY));
+    $gym = lastOf(billSeries('Gym', '2026-01-05', BillFrequency::MONTHLY));
     $paycheck = lastOf(incomeSeries('Paycheck', '2026-01-02', IncomeFrequency::WEEKLY));
 
     livewire(YearRollover::class)
@@ -204,7 +204,7 @@ it('uses the date and amount chosen for each one, and leaves out the unchecked o
 });
 
 it('rolls over nothing of a kind the user said no to', function () {
-    $rent = lastOf(billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY));
+    $rent = lastOf(billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY));
     incomeSeries('Paycheck', '2026-01-02', IncomeFrequency::WEEKLY);
 
     livewire(YearRollover::class)
@@ -217,7 +217,7 @@ it('rolls over nothing of a kind the user said no to', function () {
 });
 
 it('rolls over the checked bills when every income is unchecked', function () {
-    billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY);
+    billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY);
     $paycheck = lastOf(incomeSeries('Paycheck', '2026-01-02', IncomeFrequency::WEEKLY));
 
     livewire(YearRollover::class)
@@ -232,7 +232,7 @@ it('rolls over the checked bills when every income is unchecked', function () {
 });
 
 it('rolls over nothing when both kinds are switched off', function () {
-    billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY);
+    billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY);
 
     // The Roll over button is disabled in the browser then, but the server copes anyway.
     livewire(YearRollover::class)
@@ -246,7 +246,7 @@ it('rolls over nothing when both kinds are switched off', function () {
 });
 
 it('renders both steps up front, with skipping offered on either', function () {
-    billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY);
+    billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY);
 
     livewire(YearRollover::class)
         ->assertSee('Welcome to 2027')
@@ -264,7 +264,7 @@ it('renders both steps up front, with skipping offered on either', function () {
 });
 
 it('only loads the prompt on a page while the year is still due', function () {
-    billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY);
+    billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY);
 
     $this->get(route('dashboard'))->assertSeeLivewire(YearRollover::class);
 
@@ -274,8 +274,8 @@ it('only loads the prompt on a page while the year is still due', function () {
 });
 
 it('queries for candidates once per page load, not again to render them', function () {
-    billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY);
-    billSeries('Gym', '2026-01-05', RecurringFrequency::MONTHLY);
+    billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY);
+    billSeries('Gym', '2026-01-05', BillFrequency::MONTHLY);
 
     DB::enableQueryLog();
 
@@ -288,7 +288,7 @@ it('queries for candidates once per page load, not again to render them', functi
 });
 
 it('asks again in a later session after “Remind me later”', function () {
-    billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY);
+    billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY);
 
     livewire(YearRollover::class)->call('later')->assertSet('show', false);
 
@@ -303,7 +303,7 @@ it('asks again in a later session after “Remind me later”', function () {
 });
 
 it('asks again on the next page after the modal is closed with the X', function () {
-    billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY);
+    billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY);
 
     // The X and Escape only flip the modal's wire:model, without calling anything.
     livewire(YearRollover::class)->set('show', false);
@@ -315,7 +315,7 @@ it('asks again on the next page after the modal is closed with the X', function 
 });
 
 it('shows each section with a collapse toggle and the data for its overview', function () {
-    billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY);
+    billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY);
     incomeSeries('Paycheck', '2026-01-02', IncomeFrequency::BI_WEEKLY);
 
     livewire(YearRollover::class)
@@ -327,7 +327,7 @@ it('shows each section with a collapse toggle and the data for its overview', fu
 });
 
 it('offers a series that ended early, unchecked, on its usual cadence', function () {
-    $gym = billSeries('Gym', '2026-01-10', RecurringFrequency::MONTHLY);
+    $gym = billSeries('Gym', '2026-01-10', BillFrequency::MONTHLY);
     $gym->series()->where('date', '>', '2026-06-10')->delete();
 
     livewire(YearRollover::class)
@@ -337,7 +337,7 @@ it('offers a series that ended early, unchecked, on its usual cadence', function
 });
 
 it('still selects a series whose last December bill was deleted', function () {
-    $cleaning = billSeries('Cleaning', '2026-01-04', RecurringFrequency::BI_WEEKLY);
+    $cleaning = billSeries('Cleaning', '2026-01-04', BillFrequency::BI_WEEKLY);
     lastOf($cleaning)->delete();
 
     $last = lastOf($cleaning);
@@ -354,10 +354,10 @@ it('leaves out one-time bills and series that already reach into the new year', 
         'account_id' => $this->account->id,
         'category_id' => $this->category->id,
         'date' => '2026-12-01',
-        'frequency' => RecurringFrequency::ONE_TIME,
+        'frequency' => BillFrequency::ONE_TIME,
     ]);
 
-    $continued = billSeries('Insurance', '2026-01-20', RecurringFrequency::MONTHLY);
+    $continued = billSeries('Insurance', '2026-01-20', BillFrequency::MONTHLY);
     Bill::factory()->for($this->user)->create([
         ...CreateRecurringBills::seriesAttributes($continued),
         'parent_id' => $continued->id,
@@ -366,14 +366,14 @@ it('leaves out one-time bills and series that already reach into the new year', 
     ]);
 
     $other_user = User::factory()->create();
-    Bill::factory()->for($other_user)->create(['date' => '2026-12-01', 'frequency' => RecurringFrequency::MONTHLY]);
+    Bill::factory()->for($other_user)->create(['date' => '2026-12-01', 'frequency' => BillFrequency::MONTHLY]);
 
     expect(app(RollOverYear::class)->billCandidates($this->user, 2027))->toBeEmpty();
 });
 
 it('never offers a series that was already rolled over, even after the prompt is reset', function () {
-    $rent = lastOf(billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY));
-    $gym = lastOf(billSeries('Gym', '2026-01-05', RecurringFrequency::MONTHLY));
+    $rent = lastOf(billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY));
+    $gym = lastOf(billSeries('Gym', '2026-01-05', BillFrequency::MONTHLY));
     $paycheck = lastOf(incomeSeries('Paycheck', '2026-01-02', IncomeFrequency::WEEKLY));
 
     livewire(YearRollover::class)
@@ -398,7 +398,7 @@ it('never offers a series that was already rolled over, even after the prompt is
 });
 
 it('keeps the rollover link when a rolled-over series is rescheduled', function () {
-    $rent = lastOf(billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY));
+    $rent = lastOf(billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY));
 
     livewire(YearRollover::class)->call('rollOver');
 
@@ -413,7 +413,7 @@ it('keeps the rollover link when a rolled-over series is rescheduled', function 
 });
 
 it('requires a date in the new year for each bill rolled over', function () {
-    $rent = lastOf(billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY));
+    $rent = lastOf(billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY));
 
     livewire(YearRollover::class)
         ->set("bills.{$rent->id}.date", '2026-12-01')
@@ -427,10 +427,10 @@ it('requires a date in the new year for each bill rolled over', function () {
 });
 
 it('ignores rows that are not one of the user’s series', function () {
-    billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY);
+    billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY);
 
     $other_user = User::factory()->create();
-    $theirs = Bill::factory()->for($other_user)->create(['date' => '2026-12-01', 'frequency' => RecurringFrequency::MONTHLY]);
+    $theirs = Bill::factory()->for($other_user)->create(['date' => '2026-12-01', 'frequency' => BillFrequency::MONTHLY]);
 
     livewire(YearRollover::class)
         ->set("bills.{$theirs->id}", ['include' => true, 'date' => '2027-01-01', 'amount' => '5'])
@@ -440,7 +440,7 @@ it('ignores rows that are not one of the user’s series', function () {
 });
 
 it('puts a changed mortgage amount toward the principal', function () {
-    $mortgage = lastOf(billSeries('Mortgage', '2026-01-01', RecurringFrequency::MONTHLY, [
+    $mortgage = lastOf(billSeries('Mortgage', '2026-01-01', BillFrequency::MONTHLY, [
         'type' => TransactionType::DEBT_PAYMENT,
         'amount' => 1500,
         'principal' => 800,
@@ -472,7 +472,7 @@ it('only lets ROLLOVER_DATE stand in for today locally', function () {
     expect(RollOverYear::today()->toDateString())->toBe('2027-01-05')
         ->and(RollOverYear::isSimulated())->toBeTrue();
 
-    billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY);
+    billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY);
 
     livewire(YearRollover::class)
         ->assertSet('show', true)
@@ -485,7 +485,7 @@ it('never shows the testing date or banner in production', function () {
 
     Carbon::setTestNow(Carbon::parse('2026-12-21 09:00:00', 'America/Chicago'));
 
-    billSeries('Rent', '2026-01-01', RecurringFrequency::MONTHLY);
+    billSeries('Rent', '2026-01-01', BillFrequency::MONTHLY);
 
     expect(RollOverYear::isSimulated())->toBeFalse()
         ->and(RollOverYear::today()->toDateString())->toBe('2026-12-21');

@@ -14,8 +14,6 @@ use App\Enums\TransactionType;
 use Livewire\Livewire;
 
 beforeEach(function () {
-    $this->withoutDefer();
-
     $user = User::factory()
         ->has(Category::factory())
         ->create();
@@ -87,7 +85,7 @@ it('still returns to the previous page after creating another transaction', func
         ->set('type', TransactionType::DEPOSIT)
         ->set('amount', 100)
         ->set('category_id', Category::first()->id)
-        ->set('date', now())
+        ->set('date', now('America/Chicago'))
         ->set('status', true)
         ->set('create_another', true)
         ->call('submit')
@@ -151,7 +149,7 @@ it('still goes to the account page after creating a transaction', function () {
         ->set('type', TransactionType::DEPOSIT)
         ->set('amount', 100)
         ->set('category_id', Category::first()->id)
-        ->set('date', now())
+        ->set('date', now('America/Chicago'))
         ->set('status', true)
         ->call('submit')
         ->assertHasNoErrors()

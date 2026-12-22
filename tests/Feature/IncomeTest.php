@@ -102,12 +102,12 @@ it('only allows a user to edit their own income', function (): void {
 })->throws(ModelNotFoundException::class);
 
 it('can create income that was already received without creating a transaction', function (): void {
-    incomeForm(['received' => true, 'frequency' => ''])->call('submit')->assertHasNoErrors();
+    incomeForm(['received' => true, 'frequency' => '', 'date' => '2026-10-30'])->call('submit')->assertHasNoErrors();
 
     $income = $this->user->incomes()->sole();
 
     expect($income->received)->toBeTrue()
-        ->and($income->received_date->toDateString())->toBe('2026-11-06')
+        ->and($income->received_date->toDateString())->toBe('2026-10-30')
         ->and($income->transaction_id)->toBeNull()
         ->and($income->status)->toBe('received');
 });
@@ -155,12 +155,23 @@ it('never repeats unplanned income', function (): void {
     expect($this->user->incomes()->sole()->frequency)->toBeNull();
 });
 
+it('cannot create income that was already received on a future date', function (): void {
+    incomeForm(['received' => true, 'frequency' => '', 'date' => '2026-11-02'])
+        ->call('submit')
+        ->assertHasErrors('date')
+        ->assertSee("Income that was already received can't be dated in the future.");
+
+    expect($this->user->incomes()->count())->toBe(0);
+});
+
 it('rejects an unknown frequency', function (): void {
     incomeForm(['frequency' => 'monthly'])->call('submit')->assertHasErrors('frequency');
 });
 
 describe('receiving income', function (): void {
     beforeEach(function (): void {
+        Carbon::setTestNow(Carbon::parse('2026-11-10 12:00:00', 'America/Chicago'));
+
         $this->income = IncomeModel::factory()->for($this->user)->create([
             'account_id' => $this->account->id,
             'category_id' => $this->category->id,
@@ -193,6 +204,24 @@ describe('receiving income', function (): void {
         'pending' => [false, 'pending'],
         'cleared' => [true, 'received'],
     ]);
+
+    it('defaults to today for income that comes in early, and rejects a later date', function (): void {
+        Carbon::setTestNow(Carbon::parse('2026-11-04 20:00:00', 'America/Chicago'));
+
+        $form = livewire(IncomeForm::class)
+            ->call('loadIncome', $this->income->id)
+            ->assertSet('received_date', '2026-11-04')
+            ->set('received_date', '2026-11-05')
+            ->call('markReceived')
+            ->assertHasErrors('received_date');
+
+        expect($this->income->fresh()->received)->toBeFalse()
+            ->and(Transaction::count())->toBe(0);
+
+        $form->set('received_date', '2026-11-04')->call('markReceived')->assertHasNoErrors();
+
+        expect($this->income->fresh()->transaction->date->toDateString())->toBe('2026-11-04');
+    });
 
     it('can be marked received without a transaction', function (): void {
         livewire(IncomeForm::class)

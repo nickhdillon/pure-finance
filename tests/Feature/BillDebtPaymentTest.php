@@ -9,7 +9,7 @@ use App\Models\Category;
 use App\Enums\AccountType;
 use App\Livewire\BillForm;
 use App\Enums\TransactionType;
-use App\Enums\RecurringFrequency;
+use App\Enums\BillFrequency;
 use function Pest\Livewire\livewire;
 
 beforeEach(function () {
@@ -29,7 +29,7 @@ beforeEach(function () {
         ->set('category_id', Category::factory()->for($this->user)->create()->id)
         ->set('amount', 100)
         ->set('date', now('America/Chicago')->subMonthsNoOverflow(2)->startOfMonth())
-        ->set('frequency', RecurringFrequency::MONTHLY)
+        ->set('frequency', BillFrequency::MONTHLY)
         ->call('submit')
         ->assertHasNoErrors();
 });

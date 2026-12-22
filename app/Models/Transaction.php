@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\TransactionType;
-use App\Enums\RecurringFrequency;
 use App\Models\Concerns\HasPaymentBreakdown;
 use Illuminate\Database\Eloquent\Model;
 use Cviebrock\EloquentSluggable\Sluggable;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -39,11 +37,7 @@ class Transaction extends Model
         'notes',
         'attachments',
         'status',
-        'is_recurring',
-        'frequency',
-        'recurring_end',
         'parent_id',
-        'posted_at'
     ];
 
     /**
@@ -58,10 +52,6 @@ class Transaction extends Model
             'date' => 'date',
             'attachments' => 'array',
             'status' => 'bool',
-            'is_recurring' => 'bool',
-            'frequency' => RecurringFrequency::class,
-            'recurring_end' => 'date',
-            'posted_at' => 'datetime'
         ];
     }
 
@@ -96,8 +86,8 @@ class Transaction extends Model
         static::deleted(function (Transaction $transaction): void {
             Account::find($transaction->account_id)?->recalculateBalance();
 
-            // The database cascades the delete to the matching credit (and to recurring copies and
-            // their credits) without model events, so the receiving account is recalculated here.
+            // The database cascades the delete to the matching credit without model events, so the
+            // receiving account is recalculated here.
             if ($transaction->transfer_to && $transaction->transfer_to !== $transaction->account_id) {
                 Account::find($transaction->transfer_to)?->recalculateBalance();
             }
@@ -126,16 +116,6 @@ class Transaction extends Model
     public function tags(): BelongsToMany
     {
         return $this->belongsToMany(Tag::class);
-    }
-
-    public function parent(): BelongsTo
-    {
-        return $this->belongsTo(self::class, 'parent_id');
-    }
-
-    public function children(): HasMany
-    {
-        return $this->hasMany(self::class, 'parent_id');
     }
 
     public function bill(): BelongsTo

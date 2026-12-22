@@ -36,7 +36,6 @@ function addTransaction(Account $account, TransactionType $type, float $amount):
         'date' => now('America/Chicago')->subDay()->toDateString(),
         'status' => true,
         'transfer_to' => null,
-        'is_recurring' => false,
     ]);
 }
 
@@ -56,7 +55,6 @@ it('pays down a credit card when paid from checking', function () {
         'amount' => 150,
         'date' => now('America/Chicago')->subDay()->toDateString(),
         'status' => true,
-        'is_recurring' => false,
     ]);
 
     app(CreateTransfer::class)->handle($this->card, $payment);

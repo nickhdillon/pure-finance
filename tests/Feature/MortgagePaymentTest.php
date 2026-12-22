@@ -11,7 +11,7 @@ use App\Livewire\BillForm;
 use App\Models\Transaction;
 use App\Enums\TransactionType;
 use App\Livewire\TransactionForm;
-use App\Enums\RecurringFrequency;
+use App\Enums\BillFrequency;
 use function Pest\Livewire\livewire;
 
 beforeEach(function () {
@@ -51,7 +51,7 @@ describe('paying a mortgage bill', function () {
             ->set('transfer_to', $this->mortgage->id)
             ->set('category_id', $this->category->id)
             ->set('date', now('America/Chicago')->subDay())
-            ->set('frequency', RecurringFrequency::ONE_TIME)
+            ->set('frequency', BillFrequency::ONE_TIME)
             ->set(['amount' => 2050, 'interest' => 700, 'escrow' => 350])
             ->call('submit')
             ->assertHasNoErrors();
@@ -129,25 +129,6 @@ it('moves the mortgage credit when the interest is edited', function () {
     expect($this->mortgage->transactions()->sole()->amount)->toEqual(1100)
         ->and($this->mortgage->fresh()->balance)->toEqual(248900)
         ->and($this->checking->fresh()->balance)->toEqual(3300);
-});
-
-it('only pays the principal off on every recurring payment', function () {
-    ($this->paymentForm)()
-        ->set(['amount' => 1700, 'interest' => 700])
-        ->set('date', now('America/Chicago')->subMonthsNoOverflow(3))
-        ->set('is_recurring', true)
-        ->set('frequency', RecurringFrequency::MONTHLY)
-        ->set('recurring_end', now('America/Chicago')->subDay())
-        ->call('submit')
-        ->assertHasNoErrors();
-
-    $payments = $this->checking->transactions()->get();
-    $credits = $this->mortgage->transactions()->get();
-
-    expect($payments->count())->toBeGreaterThan(1)
-        ->and($payments->pluck('principal')->unique()->all())->toBe([1000.0])
-        ->and($credits)->toHaveCount($payments->count())
-        ->and($credits->pluck('amount')->unique()->values()->all())->toEqual([1000]);
 });
 
 it('still pays the full amount off other loans', function () {

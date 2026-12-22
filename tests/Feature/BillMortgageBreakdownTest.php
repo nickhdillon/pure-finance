@@ -9,7 +9,7 @@ use App\Models\Category;
 use App\Enums\AccountType;
 use App\Livewire\BillForm;
 use App\Enums\TransactionType;
-use App\Enums\RecurringFrequency;
+use App\Enums\BillFrequency;
 use function Pest\Livewire\livewire;
 
 beforeEach(function () {
@@ -31,7 +31,7 @@ beforeEach(function () {
         ->set('category_id', $this->category->id)
         ->set('amount', 1)
         ->set('date', now('America/Chicago')->startOfMonth())
-        ->set('frequency', RecurringFrequency::ONE_TIME)
+        ->set('frequency', BillFrequency::ONE_TIME)
         ->set($values);
 });
 
@@ -136,7 +136,7 @@ it('ignores the breakdown on bills that do not pay a mortgage', function (string
 it('copies the breakdown to every bill in the series', function () {
     ($this->mortgageForm)(['amount' => 2050, 'interest' => 700, 'escrow' => 350])
         ->set('date', now('America/Chicago')->subMonthsNoOverflow(2)->startOfMonth())
-        ->set('frequency', RecurringFrequency::MONTHLY)
+        ->set('frequency', BillFrequency::MONTHLY)
         ->call('submit')
         ->assertHasNoErrors();
 
@@ -160,7 +160,7 @@ it('loads the breakdown and escrow when editing', function () {
 it('does not ask which bills to change when the breakdown is untouched', function () {
     ($this->mortgageForm)(['amount' => 2050, 'interest' => 700, 'escrow' => 350])
         ->set('date', now('America/Chicago')->subMonthsNoOverflow(2)->startOfMonth())
-        ->set('frequency', RecurringFrequency::MONTHLY)
+        ->set('frequency', BillFrequency::MONTHLY)
         ->call('submit');
 
     livewire(BillForm::class)
@@ -173,7 +173,7 @@ it('does not ask which bills to change when the breakdown is untouched', functio
 it('clears escrow from the series when it is removed', function () {
     ($this->mortgageForm)(['amount' => 2050, 'interest' => 700, 'escrow' => 350])
         ->set('date', now('America/Chicago')->subMonthsNoOverflow(2)->startOfMonth())
-        ->set('frequency', RecurringFrequency::MONTHLY)
+        ->set('frequency', BillFrequency::MONTHLY)
         ->call('submit');
 
     livewire(BillForm::class)

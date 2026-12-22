@@ -1,5 +1,4 @@
 @use('App\Enums\TransactionType', 'TransactionType')
-@use('App\Enums\RecurringFrequency', 'RecurringFrequency')
 
 <div class="space-y-4 max-w-4xl mx-auto" x-data="{ type: $wire.entangle('type').live }">
     <flux:heading size="xl">
@@ -159,42 +158,25 @@
                             <flux:field>
                                 <flux:label>Date</flux:label>
 
-                                <flux:date-picker wire:model='date' clearable with-today />
+                                <flux:date-picker wire:model='date' :max="today('America/Chicago')->toDateString()" clearable with-today />
 
                                 <flux:error name="date" />
                             </flux:field>
 
-                            <div class="flex items-center gap-4 justify-between w-full sm:w-[90%] md:w-[80%] lg:w-[70%] xl:w-[60%]">
-                                <flux:field>
-                                    <flux:label>Status</flux:label>
+                            <flux:field>
+                                <flux:label>Status</flux:label>
 
-                                    <div class="flex items-center gap-1.5">
-                                        <flux:switch wire:model='status' class="bg-amber-500! data-checked:bg-emerald-500!" />
+                                <div class="flex items-center gap-1.5">
+                                    <flux:switch wire:model='status' class="bg-amber-500! data-checked:bg-emerald-500!" />
 
-                                        <button type="button" class="text-sm text-zinc-500 dark:text-zinc-400 italic"
-                                            x-text="$wire.status ? 'Cleared' : 'Pending'"
-                                            x-on:click="$wire.status = !$wire.status"
-                                        />
-                                    </div>
+                                    <button type="button" class="text-sm text-zinc-500 dark:text-zinc-400 italic"
+                                        x-text="$wire.status ? 'Cleared' : 'Pending'"
+                                        x-on:click="$wire.status = !$wire.status"
+                                    />
+                                </div>
 
-                                    <flux:error name="status" />
-                                </flux:field>
-
-                                <flux:field>
-                                    <flux:label>Mark as recurring</flux:label>
-
-                                    <div class="flex items-center gap-1.5">
-                                        <flux:switch wire:model='is_recurring' class="bg-amber-500! data-checked:bg-emerald-500!" />
-
-                                        <button type="button" class="text-sm text-zinc-500 dark:text-zinc-400 italic"
-                                            x-text="$wire.is_recurring ? 'Yes' : 'No'"
-                                            x-on:click="$wire.is_recurring = !$wire.is_recurring"
-                                        />
-                                    </div>
-
-                                    <flux:error name="is_recurring" />
-                                </flux:field>
-                            </div>
+                                <flux:error name="status" />
+                            </flux:field>
                         </div>
 
                         <flux:field class="sm:col-span-2">
@@ -213,37 +195,6 @@
                 </x-slot:content>
             </x-card>
 
-            <div x-cloak x-show="$wire.is_recurring" x-collapse>
-                <x-card heading="Recurring Details">
-                    <x-slot:content>
-                        <div class="p-5 gap-5 grid grid-cols-1 sm:grid-cols-2 items-center">
-                            <flux:field>
-                                <flux:label>Frequency</flux:label>
-
-                                <flux:select variant="listbox" placeholder="Select a frequency..." clearable wire:model='frequency'>
-                                    @foreach (RecurringFrequency::cases() as $frequency)
-                                        <flux:select.option value="{{ $frequency->value }}">
-                                            {{ $frequency->value !== 'one_time' ? 'Every' : '' }}
-                                            {{ $frequency->label() }}
-                                        </flux:select.option>
-                                    @endforeach
-                                </flux:select>
-
-                                <flux:error name="frequency" />
-                            </flux:field>
-
-                            <flux:field>
-                                <flux:label>End Date</flux:label>
-
-                                <flux:date-picker wire:model='recurring_end' clearable with-today />
-
-                                <flux:error name="recurring_end" />
-                            </flux:field>
-                        </div>
-                    </x-slot:content>
-                </x-card>
-            </div>
-            
             <div x-cloak>
                 <x-card heading="Attachments" class="inset-shadow-lg!" no-content-border>                 
                     <x-slot:content>

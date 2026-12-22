@@ -149,7 +149,7 @@
                                 <flux:field>
                                     <flux:label>Received on</flux:label>
 
-                                    <flux:date-picker wire:model="received_date" with-today size="sm" />
+                                    <flux:date-picker wire:model="received_date" :max="today('America/Chicago')->toDateString()" with-today size="sm" />
 
                                     <flux:error name="received_date" />
                                 </flux:field>

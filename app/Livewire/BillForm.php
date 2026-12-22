@@ -16,7 +16,8 @@ use Livewire\Attributes\Reactive;
 use Livewire\Attributes\Computed;
 use App\Enums\TransactionType;
 use Illuminate\Validation\Rule;
-use App\Enums\RecurringFrequency;
+use App\Rules\NotInFuture;
+use App\Enums\BillFrequency;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Contracts\View\View;
@@ -61,7 +62,7 @@ class BillForm extends Component
 
     public ?Carbon $date = null;
 
-    public ?RecurringFrequency $frequency = null;
+    public ?BillFrequency $frequency = null;
 
     public ?string $notes = null;
 
@@ -103,7 +104,7 @@ class BillForm extends Component
             'frequency' => [
                 'nullable',
                 'required',
-                Rule::enum(RecurringFrequency::class),
+                Rule::enum(BillFrequency::class),
             ],
             'notes' => ['nullable', 'string'],
             'paid' => ['required', 'boolean'],
@@ -174,7 +175,9 @@ class BillForm extends Component
         $this->notes = $this->bill->notes;
         // A linked transaction means the bill was paid, even if older data never flipped the flag.
         $this->paid = $this->bill->paid || $this->bill->transaction()->exists();
-        $this->paid_date = ($this->bill->paid_date ?? $this->bill->date)->toDateString();
+        // Defaults to the due date, or today for a bill that is paid before it's due.
+        $this->paid_date = $this->bill->paid_date?->toDateString()
+            ?? min($this->bill->date->toDateString(), today('America/Chicago')->toDateString());
         $this->attachments = $this->bill->attachments;
         $this->first_alert = $this->bill->first_alert;
         $this->first_alert_time = $this->bill->first_alert_time;
@@ -369,7 +372,7 @@ class BillForm extends Component
 
             $this->bill->transaction?->delete();
         } else {
-            $this->validate(['paid_date' => ['required', 'date']]);
+            $this->validate(['paid_date' => ['bail', 'required', 'date', new NotInFuture]]);
 
             $this->bill->update(['paid' => true, 'paid_date' => $this->paid_date]);
 

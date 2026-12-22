@@ -10,6 +10,7 @@ use App\Enums\IncomeType;
 use App\Enums\TransactionType;
 use App\Models\Income;
 use App\Models\Transaction;
+use App\Rules\NotInFuture;
 use Carbon\Carbon;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
@@ -70,7 +71,15 @@ class IncomeForm extends Component
             'type' => ['required', Rule::enum(IncomeType::class)],
             'account_id' => ['required', 'integer', Rule::exists('accounts', 'id')->where('user_id', auth()->id())],
             'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->where('user_id', auth()->id())],
-            'date' => ['required', 'date'],
+            'date' => [
+                'bail',
+                'required',
+                'date',
+                // Only when adding income that already came in: expected income is usually ahead.
+                ...(! $this->income && $this->received
+                    ? [new NotInFuture("Income that was already received can't be dated in the future.")]
+                    : []),
+            ],
             'frequency' => ['nullable', Rule::enum(IncomeFrequency::class)],
             'notes' => ['nullable', 'string'],
             'received' => ['required', 'boolean'],
@@ -140,7 +149,9 @@ class IncomeForm extends Component
         $this->frequency = $this->income->frequency->value ?? '';
         $this->notes = $this->income->notes;
         $this->received = $this->income->received || $this->income->transaction_id !== null;
-        $this->received_date = ($this->income->received_date ?? $this->income->date)->toDateString();
+        // Defaults to the expected date, or today for income that comes in early.
+        $this->received_date = $this->income->received_date?->toDateString()
+            ?? min($this->income->date->toDateString(), today('America/Chicago')->toDateString());
         $this->scope = 'this';
 
         $this->resetValidation();
@@ -282,7 +293,7 @@ class IncomeForm extends Component
 
     public function markReceived(bool $create_transaction = true, bool $cleared = false): void
     {
-        $this->validate(['received_date' => ['required', 'date']]);
+        $this->validate(['received_date' => ['bail', 'required', 'date', new NotInFuture]]);
 
         if ($create_transaction) {
             $this->validate(Arr::only($this->rules(), ['account_id', 'category_id']));

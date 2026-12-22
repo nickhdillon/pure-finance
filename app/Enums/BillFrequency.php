@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
-enum RecurringFrequency: string
+enum BillFrequency: string
 {
     case ONE_TIME = 'one_time';
     case WEEKLY = 'weekly';

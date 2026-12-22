@@ -2,20 +2,18 @@
 
 declare(strict_types=1);
 
+use Carbon\Carbon;
 use App\Models\User;
 use App\Models\Account;
 use App\Models\Category;
 use App\Enums\AccountType;
 use App\Models\Transaction;
 use App\Enums\TransactionType;
-use App\Enums\RecurringFrequency;
 use App\Livewire\TransactionForm;
 use Illuminate\Http\UploadedFile;
 use function Pest\Livewire\livewire;
 
 beforeEach(function () {
-    $this->withoutDefer();
-
     $user = User::factory()->create();
 
     if (Category::count() === 0) {
@@ -50,12 +48,34 @@ it('can create a transaction', function () {
         ->set('type', TransactionType::DEPOSIT)
         ->set('amount', 100)
         ->set('category_id', auth()->user()->categories->first()->id)
-        ->set('date', now())
+        ->set('date', now('America/Chicago'))
         ->set('notes', '')
         ->set('status', true)
         ->call('submit')
         ->assertHasNoErrors()
         ->assertRedirect();
+});
+
+it('cannot date a transaction in the future', function () {
+    // Already the next day in UTC, which must not shift what counts as today.
+    $this->travelTo(Carbon::parse('2026-10-28 20:00:00', 'America/Chicago'));
+
+    $form = livewire(TransactionForm::class, ['account' => auth()->user()->accounts->first()])
+        ->set('payee', 'Early bird')
+        ->set('type', TransactionType::DEBIT)
+        ->set('amount', 100)
+        ->set('category_id', auth()->user()->categories->first()->id)
+        ->set('date', '2026-10-29')
+        ->call('submit')
+        ->assertHasErrors('date')
+        ->assertSee("The date can't be in the future.");
+
+    expect(auth()->user()->transactions()->where('payee', 'Early bird')->exists())->toBeFalse();
+
+    $form->set('date', today('America/Chicago'))->call('submit')->assertHasNoErrors();
+
+    expect(auth()->user()->transactions()->where('payee', 'Early bird')->sole()->date->toDateString())
+        ->toBe('2026-10-28');
 });
 
 it('can edit a transaction', function () {
@@ -90,58 +110,6 @@ it('can push a tag on event', function () {
             0 => $tag->name
         ])
         ->assertHasNoErrors();
-});
-
-it('can make transaction recurring by month', function () {
-    $transaction = Transaction::factory()
-        ->for(auth()->user()->accounts()->first())
-        ->create([
-            'type' => TransactionType::DEBIT,
-        ]);
-
-    livewire(TransactionForm::class, [
-        'transaction' => $transaction,
-    ])
-        ->set('date', now())
-        ->set('is_recurring', true)
-        ->set('frequency', RecurringFrequency::MONTHLY)
-        ->set('recurring_end', now()->addMonth())
-        ->call('submit')
-        ->assertHasNoErrors()
-        ->assertRedirect();
-});
-
-it('can make transaction recurring by year', function () {
-    $transaction = Transaction::factory()
-        ->for(auth()->user()->accounts()->first())
-        ->create([
-            'type' => TransactionType::CREDIT,
-        ]);
-
-    livewire(TransactionForm::class, [
-        'transaction' => $transaction,
-    ])
-        ->set('date', now())
-        ->set('is_recurring', true)
-        ->set('frequency', RecurringFrequency::YEARLY)
-        ->set('recurring_end', now()->addYear())
-        ->call('submit')
-        ->assertHasNoErrors()
-        ->assertRedirect();
-});
-
-it('can see validation error if end date is before start date', function () {
-    livewire(TransactionForm::class, [
-        'transaction' => auth()->user()->transactions->first(),
-    ])
-        ->set('date', now())
-        ->set('is_recurring', true)
-        ->set('frequency', RecurringFrequency::MONTHLY)
-        ->set('recurring_end', now()->subWeek())
-        ->call('submit')
-        ->assertSee('The end date must be after the start date.')
-        ->assertHasErrors()
-        ->assertNoRedirect();
 });
 
 it('can push to attachments', function () {
@@ -188,7 +156,7 @@ it('can transfer from one account to another', function () {
         ->set('transfer_to', auth()->user()->accounts->last()->id)
         ->set('amount', 100)
         ->set('category_id', auth()->user()->categories->first()->id)
-        ->set('date', now())
+        ->set('date', now('America/Chicago'))
         ->set('notes', '')
         ->set('status', true)
         ->call('submit')
@@ -204,7 +172,7 @@ it('can create a transaction and create another', function () {
         ->set('type', TransactionType::DEPOSIT)
         ->set('amount', 100)
         ->set('category_id', auth()->user()->categories->first()->id)
-        ->set('date', now())
+        ->set('date', now('America/Chicago'))
         ->set('notes', '')
         ->set('status', true)
         ->set('create_another', true)

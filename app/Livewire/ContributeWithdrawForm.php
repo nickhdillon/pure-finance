@@ -57,7 +57,6 @@ class ContributeWithdrawForm extends Component
                 'tags' => null,
                 'notes' => null,
                 'status' => 0,
-                'is_recurring' => false,
             ]);
         }
 

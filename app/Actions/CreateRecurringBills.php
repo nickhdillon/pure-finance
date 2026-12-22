@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
-use App\Enums\RecurringFrequency;
+use App\Enums\BillFrequency;
 use App\Models\Bill;
 use Carbon\Carbon;
 use Carbon\CarbonInterval;
@@ -29,7 +29,7 @@ class CreateRecurringBills
 
     public static function recurs(Bill $bill): bool
     {
-        return $bill->frequency !== null && $bill->frequency !== RecurringFrequency::ONE_TIME;
+        return $bill->frequency !== null && $bill->frequency !== BillFrequency::ONE_TIME;
     }
 
     /**
@@ -93,19 +93,19 @@ class CreateRecurringBills
         $frequency = $bill->frequency;
 
         $recurs_at_end_of_month = in_array($frequency, [
-            RecurringFrequency::MONTHLY,
-            RecurringFrequency::QUARTERLY,
-            RecurringFrequency::SEMI_ANNUALLY,
-            RecurringFrequency::YEARLY,
+            BillFrequency::MONTHLY,
+            BillFrequency::QUARTERLY,
+            BillFrequency::SEMI_ANNUALLY,
+            BillFrequency::YEARLY,
         ], strict: true)
             && $bill->date->isLastOfMonth();
 
         if ($recurs_at_end_of_month) {
             $months = match ($frequency) {
-                RecurringFrequency::MONTHLY => 1,
-                RecurringFrequency::QUARTERLY => 3,
-                RecurringFrequency::SEMI_ANNUALLY => 6,
-                RecurringFrequency::YEARLY => 12,
+                BillFrequency::MONTHLY => 1,
+                BillFrequency::QUARTERLY => 3,
+                BillFrequency::SEMI_ANNUALLY => 6,
+                BillFrequency::YEARLY => 12,
                 default => 0,
             };
 
@@ -115,7 +115,7 @@ class CreateRecurringBills
         return $date->copy()->add($this->frequencyToInterval($frequency));
     }
 
-    private function frequencyToInterval(RecurringFrequency $frequency): CarbonInterval
+    private function frequencyToInterval(BillFrequency $frequency): CarbonInterval
     {
         return match ($frequency->value) {
             'weekly' => CarbonInterval::week(),

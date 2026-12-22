@@ -14,8 +14,6 @@ use function Pest\Livewire\livewire;
 use Illuminate\Database\Eloquent\Model;
 
 beforeEach(function () {
-    $this->withoutDefer();
-
     $user = User::factory()->create();
 
     if (Category::count() === 0) {

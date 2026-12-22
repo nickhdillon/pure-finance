@@ -15,8 +15,6 @@ use App\Livewire\TransactionTable;
 use function Pest\Livewire\livewire;
 
 beforeEach(function () {
-    $this->withoutDefer();
-
     $this->user = User::factory()->create();
     $this->actingAs($this->user);
 
@@ -151,7 +149,6 @@ it('leaves future-dated cleared transactions out of the cleared balance', functi
         'date' => now('America/Chicago')->subDay()->toDateString(),
         'status' => true,
         'transfer_to' => null,
-        'is_recurring' => false,
     ]);
 
     Transaction::factory()->for($this->checking)->create([
@@ -160,7 +157,6 @@ it('leaves future-dated cleared transactions out of the cleared balance', functi
         'date' => now('America/Chicago')->addWeek()->toDateString(),
         'status' => true,
         'transfer_to' => null,
-        'is_recurring' => false,
     ]);
 
     livewire(AccountOverview::class, ['account' => $this->checking])
@@ -217,6 +213,21 @@ it('labels the to-account field for the type', function () {
         ->set('type', TransactionType::DEBT_PAYMENT)
         ->assertSeeText('Pay To')
         ->assertDontSeeText('Transfer To');
+});
+
+it('restores the card balance when a debt payment is deleted', function () {
+    debtPaymentForm($this->checking)
+        ->set('transfer_to', $this->card->id)
+        ->call('submit')
+        ->assertHasNoErrors();
+
+    expect($this->card->fresh()->balance)->toEqual(300);
+
+    $this->checking->transactions()->sole()->delete();
+
+    expect($this->card->transactions()->count())->toBe(0)
+        ->and($this->card->fresh()->balance)->toEqual(500)
+        ->and($this->checking->fresh()->balance)->toEqual(2000);
 });
 
 it('moves the matching credit when the account being paid changes', function () {

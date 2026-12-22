@@ -20,7 +20,7 @@ use App\Enums\TransactionType;
 use App\Livewire\SavingsGoalForm;
 use App\Livewire\TransactionForm;
 use App\Livewire\TransactionTable;
-use App\Enums\RecurringFrequency;
+use App\Enums\BillFrequency;
 use App\Livewire\PlannedSpendingForm;
 use Prism\Prism\Facades\Prism;
 use Prism\Prism\Testing\TextResponseFake;
@@ -147,7 +147,7 @@ describe('form fields', function () {
             ->set('type', TransactionType::DEPOSIT)
             ->set('amount', 100)
             ->set('category_id', $this->other_category->id)
-            ->set('date', now())
+            ->set('date', now('America/Chicago'))
             ->set('status', true)
             ->call('submit')
             ->assertHasErrors(['account_id', 'category_id']);
@@ -163,7 +163,7 @@ describe('form fields', function () {
             ->assertNotSet('payee', 'Their Secret Account')
             ->set('amount', 100)
             ->set('category_id', $this->category->id)
-            ->set('date', now())
+            ->set('date', now('America/Chicago'))
             ->set('status', true)
             ->call('submit')
             ->assertHasErrors(['transfer_to']);
@@ -180,7 +180,7 @@ describe('form fields', function () {
             ->set('type', TransactionType::DEBIT)
             ->set('amount', 5)
             ->set('category_id', $this->category->id)
-            ->set('date', now())
+            ->set('date', now('America/Chicago'))
             ->set('status', true)
             ->set('tags', ['Shared Name'])
             ->call('submit')
@@ -199,7 +199,7 @@ describe('form fields', function () {
             ->set('category_id', $this->other_category->id)
             ->set('amount', 100)
             ->set('date', now()->toDateString())
-            ->set('frequency', RecurringFrequency::MONTHLY)
+            ->set('frequency', BillFrequency::MONTHLY)
             ->call('submit')
             ->assertHasErrors(['account_id', 'category_id']);
     });

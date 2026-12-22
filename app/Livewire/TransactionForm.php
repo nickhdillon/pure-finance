@@ -10,14 +10,12 @@ use Livewire\Component;
 use App\Models\Account;
 use App\Models\Transaction;
 use Livewire\Attributes\On;
+use App\Rules\NotInFuture;
 use App\Enums\TransactionType;
 use App\Actions\CreateTransfer;
 use Illuminate\Validation\Rule;
-use App\Enums\RecurringFrequency;
 use Illuminate\Support\Collection;
 use Illuminate\Contracts\View\View;
-use App\Rules\FrequencyIntervalRule;
-use App\Actions\CreateRecurringTransactions;
 use App\Livewire\Concerns\ReturnsToPreviousPage;
 use App\Livewire\Concerns\ChoosesTransferAccount;
 use App\Livewire\Concerns\SplitsMortgagePayment;
@@ -62,12 +60,6 @@ class TransactionForm extends Component
 
     public bool $status = false;
 
-    public bool $is_recurring = false;
-
-    public ?RecurringFrequency $frequency = null;
-
-    public ?Carbon $recurring_end = null;
-
     public bool $create_another = false;
 
     protected function rules(): array
@@ -80,24 +72,11 @@ class TransactionForm extends Component
             'amount' => ['required', 'decimal:0,2', 'numeric'],
             ...$this->breakdownRules(),
             'category_id' => ['required', 'int', Rule::exists('categories', 'id')->where('user_id', auth()->id())],
-            'date' => ['required', 'date'],
+            'date' => ['bail', 'required', 'date', new NotInFuture],
             'tags' => ['nullable', 'array'],
             'notes' => ['nullable', 'string'],
             'attachments' => ['nullable', 'array'],
             'status' => ['required', 'boolean'],
-            'is_recurring' => ['required', 'boolean'],
-            'frequency' => [
-                'nullable',
-                'required_if:is_recurring,true',
-                Rule::enum(RecurringFrequency::class),
-            ],
-            'recurring_end' => array_filter([
-                'nullable',
-                'date',
-                $this->is_recurring ?
-                    new FrequencyIntervalRule($this->date, $this->recurring_end, $this->frequency) :
-                    null,
-            ]),
         ];
     }
 
@@ -137,9 +116,6 @@ class TransactionForm extends Component
             $this->tags = $this->transaction->tags->pluck('name')->toArray();
             $this->notes = $this->transaction->notes;
             $this->status = $this->transaction->status;
-            $this->is_recurring = $this->transaction->is_recurring;
-            $this->frequency = $this->transaction->frequency;
-            $this->recurring_end = $this->transaction->recurring_end;
         }
     }
 
@@ -289,10 +265,8 @@ class TransactionForm extends Component
         $this->redirectToPreviousPage();
     }
 
-    public function submit(
-        CreateTransfer $transfer_action,
-        CreateRecurringTransactions $recurring_action
-    ): void {
+    public function submit(CreateTransfer $transfer_action): void
+    {
         $this->syncPrincipalWithAmount();
 
         $validated_data = $this->withBreakdown($this->validate());
@@ -322,13 +296,6 @@ class TransactionForm extends Component
             $transfer_action->handle(Account::find($this->transfer_to), $this->transaction ?: $new_transaction);
         }
 
-        if (
-            (! $this->transaction || $this->transaction->children->count() === 0)
-            && $this->frequency !== RecurringFrequency::ONE_TIME
-        ) {
-            $recurring_action->handle($this->transaction ?: $new_transaction);
-        }
-
         Flux::toast(
             variant: 'success',
             text: 'Transaction successfully ' . ($this->transaction ? 'updated' : 'created'),
@@ -348,9 +315,6 @@ class TransactionForm extends Component
                 'notes',
                 'attachments',
                 'status',
-                'is_recurring',
-                'frequency',
-                'recurring_end',
                 'create_another'
             ]);
 

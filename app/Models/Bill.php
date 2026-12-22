@@ -6,7 +6,7 @@ namespace App\Models;
 
 use App\Enums\BillAlert;
 use App\Enums\TransactionType;
-use App\Enums\RecurringFrequency;
+use App\Enums\BillFrequency;
 use App\Models\Concerns\HasPaymentBreakdown;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -62,7 +62,7 @@ class Bill extends Model
         return [
             'type' => TransactionType::class,
             'date' => 'date',
-            'frequency' => RecurringFrequency::class,
+            'frequency' => BillFrequency::class,
             'paid' => 'bool',
             'paid_date' => 'date',
             'attachments' => 'array',
@@ -106,7 +106,7 @@ class Bill extends Model
     public function isInSeries(): bool
     {
         return $this->parent_id !== null
-            || $this->frequency !== RecurringFrequency::ONE_TIME
+            || $this->frequency !== BillFrequency::ONE_TIME
             || $this->children()->exists();
     }
 
