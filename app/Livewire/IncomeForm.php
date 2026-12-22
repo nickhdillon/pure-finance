@@ -43,7 +43,7 @@ class IncomeForm extends Component
 
     public string $date = '';
 
-    public string $frequency = '';
+    public string $frequency = IncomeFrequency::BI_WEEKLY->value;
 
     public ?string $notes = null;
 

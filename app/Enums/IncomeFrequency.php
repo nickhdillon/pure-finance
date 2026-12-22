@@ -6,22 +6,22 @@ namespace App\Enums;
 
 enum IncomeFrequency: string
 {
-    case WEEKLY = 'weekly';
     case BI_WEEKLY = 'bi_weekly';
+    case WEEKLY = 'weekly';
 
     public function label(): string
     {
         return match ($this) {
-            self::WEEKLY => 'Every week',
             self::BI_WEEKLY => 'Every 2 weeks',
+            self::WEEKLY => 'Every week',
         };
     }
 
     public function weeks(): int
     {
         return match ($this) {
-            self::WEEKLY => 1,
             self::BI_WEEKLY => 2,
+            self::WEEKLY => 1,
         };
     }
 }
