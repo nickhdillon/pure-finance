@@ -28,7 +28,6 @@ class IncomeOverview extends Component
             ->get();
 
         return view('livewire.income-overview', [
-            'month' => $today->format('F'),
             'block' => $incomes->isNotEmpty() ? $this->incomeBlock($incomes, $today) : null,
         ]);
     }

@@ -1,5 +1,5 @@
 <div>
-    <x-card heading="{{ $month }} Income">
+    <x-card heading="Income">
         <x-slot:button>
             <flux:modal.trigger name="income-form">
                 <flux:button icon="plus" variant="primary" size="sm">

@@ -447,8 +447,8 @@ describe('dashboard card', function (): void {
         IncomeModel::factory()->for($this->user)->create(['name' => 'December pay', 'date' => '2026-12-04']);
 
         livewire(IncomeOverview::class)
-            ->assertSee('November Income')
-            ->assertSeeInOrder(['Expected', 'November pay', 'Unplanned', 'Side gig', 'Total Income:', '$1,200.00'])
+            ->assertDontSee('November Income')
+            ->assertSeeInOrder(['Income', 'Expected', 'November pay', 'Unplanned', 'Side gig', 'Total Income:', '$1,200.00'])
             ->assertDontSee('December pay');
     });
 
