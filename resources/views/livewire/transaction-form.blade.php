@@ -198,7 +198,9 @@
             <div x-cloak>
                 <x-card heading="Attachments" class="inset-shadow-lg!" no-content-border>                 
                     <x-slot:content>
-                        <livewire:file-uploader :files="$transaction?->attachments"
+                        <livewire:file-uploader
+                            :wire:key="'file-uploader-' . $uploader_key"
+                            :files="$transaction?->attachments"
                             :disabled="($type === TransactionType::CREDIT) && $transfer_to" />
                     </x-slot:content>
                 </x-card>

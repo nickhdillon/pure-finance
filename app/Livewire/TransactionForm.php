@@ -10,6 +10,7 @@ use Livewire\Component;
 use App\Models\Account;
 use App\Models\Transaction;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Locked;
 use App\Rules\NotInFuture;
 use App\Enums\TransactionType;
 use App\Actions\CreateTransfer;
@@ -61,6 +62,10 @@ class TransactionForm extends Component
     public bool $status = false;
 
     public bool $create_another = false;
+
+    /** Keys the file uploader, so it survives re-renders and is only replaced when this changes. */
+    #[Locked]
+    public int $uploader_key = 0;
 
     protected function rules(): array
     {
@@ -247,6 +252,11 @@ class TransactionForm extends Component
 
             $this->transaction->save();
         }
+
+        $this->attachments = collect($this->attachments)
+            ->reject(fn(array $attachment): bool => ($attachment['id'] ?? null) === $file_id)
+            ->values()
+            ->all();
     }
 
     public function delete(Transaction $transaction): void
@@ -319,6 +329,8 @@ class TransactionForm extends Component
             ]);
 
             $this->resetValidation();
+
+            $this->uploader_key++;
 
             $this->account_id = $this->account?->id;
 
