@@ -7,7 +7,6 @@ namespace App\Actions;
 use App\Enums\BillFrequency;
 use App\Models\Bill;
 use Carbon\Carbon;
-use Carbon\CarbonInterval;
 
 use function Illuminate\Support\defer;
 
@@ -35,8 +34,10 @@ class CreateRecurringBills
     /**
      * Create the bills after $bill, in the same series, up to $through (the end of the current
      * year by default). Runs right away: the year rollover needs the bills before it redirects.
+     *
+     * $day is the day of the month the series falls on, when $bill's own date can't tell.
      */
-    public function generate(Bill $bill, ?Carbon $through = null): void
+    public function generate(Bill $bill, ?Carbon $through = null, ?int $day = null): void
     {
         if (!self::recurs($bill)) {
             return;
@@ -44,7 +45,7 @@ class CreateRecurringBills
 
         $end = ($through ?? now('America/Chicago')->endOfYear())->toDateString();
 
-        $date = $this->nextDateAfter($bill, $bill->date);
+        $date = $this->nextDateAfter($bill, $bill->date, $day);
 
         while ($date->toDateString() <= $end) {
             Bill::create([
@@ -53,7 +54,7 @@ class CreateRecurringBills
                 'date' => $date,
             ]);
 
-            $date = $this->nextDateAfter($bill, $date);
+            $date = $this->nextDateAfter($bill, $date, $day);
         }
     }
 
@@ -85,45 +86,55 @@ class CreateRecurringBills
     }
 
     /**
-     * The occurrence of $bill's series that follows $date. A monthly-or-longer bill on the last
-     * day of a month stays on the last day of the month.
+     * The occurrence of $bill's series that follows $date. A monthly-or-longer bill keeps its day
+     * of the month, or the last day of months too short to have it: one on the 30th falls on
+     * February 28th and is back on the 30th after. One on the last day of a month stays on the
+     * last day.
      */
-    public function nextDateAfter(Bill $bill, Carbon $date): Carbon
+    public function nextDateAfter(Bill $bill, Carbon $date, ?int $day = null): Carbon
     {
-        $frequency = $bill->frequency;
+        $months = match ($bill->frequency) {
+            BillFrequency::MONTHLY => 1,
+            BillFrequency::QUARTERLY => 3,
+            BillFrequency::SEMI_ANNUALLY => 6,
+            BillFrequency::YEARLY => 12,
+            default => null,
+        };
 
-        $recurs_at_end_of_month = in_array($frequency, [
-            BillFrequency::MONTHLY,
-            BillFrequency::QUARTERLY,
-            BillFrequency::SEMI_ANNUALLY,
-            BillFrequency::YEARLY,
-        ], strict: true)
-            && $bill->date->isLastOfMonth();
-
-        if ($recurs_at_end_of_month) {
-            $months = match ($frequency) {
-                BillFrequency::MONTHLY => 1,
-                BillFrequency::QUARTERLY => 3,
-                BillFrequency::SEMI_ANNUALLY => 6,
-                BillFrequency::YEARLY => 12,
-                default => 0,
-            };
-
-            return $date->copy()->addMonthsNoOverflow($months)->endOfMonth();
+        if ($months === null) {
+            return $date->copy()->addWeeks($bill->frequency === BillFrequency::BI_WEEKLY ? 2 : 1);
         }
 
-        return $date->copy()->add($this->frequencyToInterval($frequency));
+        $day ??= self::dayOfMonth($bill->date);
+        $next = $date->copy()->addMonthsNoOverflow($months);
+
+        return $next->day(min($day, $next->daysInMonth));
     }
 
-    private function frequencyToInterval(BillFrequency $frequency): CarbonInterval
+    /**
+     * The day of the month $bill's series falls on. November 30th is either the 30th or the last
+     * day of the month, so the bill before it decides: August 30th means the 30th.
+     */
+    public function seriesDay(Bill $bill): int
     {
-        return match ($frequency->value) {
-            'weekly' => CarbonInterval::week(),
-            'bi_weekly' => CarbonInterval::weeks(2),
-            'month' => CarbonInterval::month(),
-            'quarter' => CarbonInterval::months(3),
-            'semi_annual' => CarbonInterval::months(6),
-            'year' => CarbonInterval::year()
-        };
+        $day = self::dayOfMonth($bill->date);
+
+        if ($day === $bill->date->day) {
+            return $day;
+        }
+
+        $previous = $bill->series()->where('date', '<', $bill->date->toDateString())->orderByDesc('date')->first();
+        $previous_day = $previous ? self::dayOfMonth($previous->date) : $day;
+
+        // An earlier day means the series was moved to the end of the month since.
+        return $previous_day >= $bill->date->day ? $previous_day : $day;
+    }
+
+    /**
+     * $date's day of the month, where the last day of any month counts as the 31st.
+     */
+    private static function dayOfMonth(Carbon $date): int
+    {
+        return $date->isLastOfMonth() ? 31 : $date->day;
     }
 }

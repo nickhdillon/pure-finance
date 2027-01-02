@@ -162,6 +162,43 @@ it('keeps an end-of-month bill on the last day of each month', function () {
         ->toBe(['2027-01-31', '2027-02-28', '2027-03-31']);
 });
 
+it('keeps a monthly bill on the 30th through February', function () {
+    billSeries('Loan', '2026-03-30', BillFrequency::MONTHLY);
+
+    livewire(YearRollover::class)->call('rollOver');
+
+    expect(Bill::whereYear('date', 2027)->orderBy('date')->limit(4)->get()->map(fn (Bill $bill) => $bill->date->toDateString())->all())
+        ->toBe(['2027-01-30', '2027-02-28', '2027-03-30', '2027-04-30']);
+});
+
+it('keeps quarterly and semi-annual bills on their day', function (BillFrequency $frequency, string $starts, array $expected) {
+    billSeries('Insurance', $starts, $frequency);
+
+    livewire(YearRollover::class)->call('rollOver')->assertHasNoErrors();
+
+    expect(Bill::whereYear('date', 2027)->orderBy('date')->get()->map(fn (Bill $bill) => $bill->date->toDateString())->all())
+        ->toBe($expected);
+})->with([
+    'quarterly on the 29th' => [BillFrequency::QUARTERLY, '2026-08-29', ['2027-02-28', '2027-05-29', '2027-08-29', '2027-11-29']],
+    'quarterly on the 30th' => [BillFrequency::QUARTERLY, '2026-08-30', ['2027-02-28', '2027-05-30', '2027-08-30', '2027-11-30']],
+    'quarterly on the last day' => [BillFrequency::QUARTERLY, '2026-08-31', ['2027-02-28', '2027-05-31', '2027-08-31', '2027-11-30']],
+    'semi-annual on the 30th through February' => [BillFrequency::SEMI_ANNUALLY, '2026-08-30', ['2027-02-28', '2027-08-30']],
+    'semi-annual on the 30th' => [BillFrequency::SEMI_ANNUALLY, '2026-03-30', ['2027-03-30', '2027-09-30']],
+    'semi-annual on the last day' => [BillFrequency::SEMI_ANNUALLY, '2026-08-31', ['2027-02-28', '2027-08-31']],
+]);
+
+it('starts a rolled over bill on the date picked in the prompt', function () {
+    $insurance = lastOf(billSeries('Insurance', '2026-08-15', BillFrequency::QUARTERLY));
+
+    livewire(YearRollover::class)
+        ->set("bills.{$insurance->id}.date", '2027-02-28')
+        ->call('rollOver')
+        ->assertHasNoErrors();
+
+    expect(Bill::whereYear('date', 2027)->orderBy('date')->get()->map(fn (Bill $bill) => $bill->date->toDateString())->all())
+        ->toBe(['2027-02-28', '2027-05-31', '2027-08-31', '2027-11-30']);
+});
+
 it('continues a bi-weekly paycheck on its usual cadence', function () {
     $paycheck = incomeSeries('Paycheck', '2026-01-02', IncomeFrequency::BI_WEEKLY);
 

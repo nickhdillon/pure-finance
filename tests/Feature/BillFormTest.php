@@ -91,6 +91,53 @@ it('creates monthly bills on the last day of each month when starting at month e
     Carbon::setTestNow();
 });
 
+it('keeps monthly bills on their day, or the last day of shorter months', function (
+    string $start_date,
+    array $expected_dates,
+) {
+    Carbon::setTestNow(Carbon::parse($start_date . ' 12:00:00', 'America/Chicago'));
+
+    $user = User::first();
+
+    livewire(BillForm::class)
+        ->set('account_id', $user->accounts()->first()->id)
+        ->set('name', 'Monthly Bill')
+        ->set('type', TransactionType::DEBIT)
+        ->set('category_id', $user->categories()->first()->id)
+        ->set('amount', 100)
+        ->set('date', $start_date)
+        ->set('frequency', BillFrequency::MONTHLY)
+        ->call('submit')
+        ->assertHasNoErrors();
+
+    $bill = Bill::where('name', 'Monthly Bill')->whereNull('parent_id')->firstOrFail();
+
+    expect(seriesDates($bill))->toBe($expected_dates);
+
+    Carbon::setTestNow();
+})->with([
+    'the 31st' => ['2027-01-31', [
+        '2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30', '2027-05-31', '2027-06-30',
+        '2027-07-31', '2027-08-31', '2027-09-30', '2027-10-31', '2027-11-30', '2027-12-31',
+    ]],
+    'the 30th' => ['2027-01-30', [
+        '2027-01-30', '2027-02-28', '2027-03-30', '2027-04-30', '2027-05-30', '2027-06-30',
+        '2027-07-30', '2027-08-30', '2027-09-30', '2027-10-30', '2027-11-30', '2027-12-30',
+    ]],
+    'the 29th' => ['2027-01-29', [
+        '2027-01-29', '2027-02-28', '2027-03-29', '2027-04-29', '2027-05-29', '2027-06-29',
+        '2027-07-29', '2027-08-29', '2027-09-29', '2027-10-29', '2027-11-29', '2027-12-29',
+    ]],
+    'the 30th in a leap year' => ['2028-01-30', [
+        '2028-01-30', '2028-02-29', '2028-03-30', '2028-04-30', '2028-05-30', '2028-06-30',
+        '2028-07-30', '2028-08-30', '2028-09-30', '2028-10-30', '2028-11-30', '2028-12-30',
+    ]],
+    'the 15th' => ['2027-01-15', [
+        '2027-01-15', '2027-02-15', '2027-03-15', '2027-04-15', '2027-05-15', '2027-06-15',
+        '2027-07-15', '2027-08-15', '2027-09-15', '2027-10-15', '2027-11-15', '2027-12-15',
+    ]],
+]);
+
 it('keeps calendar-based recurring bills at month end', function (
     BillFrequency $frequency,
     string $start_date,
@@ -119,7 +166,11 @@ it('keeps calendar-based recurring bills at month end', function (
     Carbon::setTestNow();
 })->with([
     'quarterly' => [BillFrequency::QUARTERLY, '2026-01-31', '2026-04-30'],
+    'quarterly from the 30th' => [BillFrequency::QUARTERLY, '2025-11-30', '2026-02-28'],
+    'quarterly from the 29th' => [BillFrequency::QUARTERLY, '2025-11-29', '2026-02-28'],
     'semi-annually' => [BillFrequency::SEMI_ANNUALLY, '2026-01-31', '2026-07-31'],
+    'semi-annually from the 30th' => [BillFrequency::SEMI_ANNUALLY, '2025-08-30', '2026-02-28'],
+    'semi-annually from the 29th' => [BillFrequency::SEMI_ANNUALLY, '2025-08-29', '2026-02-28'],
     'yearly from leap day' => [BillFrequency::YEARLY, '2024-02-29', '2025-02-28'],
 ]);
 

@@ -69,11 +69,15 @@ class RollOverYear
             $year,
         );
 
-        return $series->map(fn (Bill $last): array => $this->candidate(
-            $last,
-            $year,
-            fn (Carbon $date): Carbon => $this->recurring_bills->nextDateAfter($last, $date),
-        ));
+        return $series->map(function (Bill $last) use ($year): array {
+            $day = $this->recurring_bills->seriesDay($last);
+
+            return $this->candidate(
+                $last,
+                $year,
+                fn (Carbon $date): Carbon => $this->recurring_bills->nextDateAfter($last, $date, $day),
+            );
+        });
     }
 
     /**
@@ -104,7 +108,12 @@ class RollOverYear
 
         $bill = Bill::create([...$attributes, 'rolled_over_from' => $last->id, 'amount' => $amount, 'date' => $date]);
 
-        $this->recurring_bills->generate($bill, $date->copy()->endOfYear());
+        // A bill on the 30th may start the year on February 28th, which shouldn't make it a
+        // last-day-of-the-month bill. Any other date, e.g. one picked in the prompt, speaks for itself.
+        $day = $this->recurring_bills->seriesDay($last);
+        $keeps_day = $date->isLastOfMonth() && $day >= $date->day;
+
+        $this->recurring_bills->generate($bill, $date->copy()->endOfYear(), $keeps_day ? $day : null);
 
         return $bill;
     }
